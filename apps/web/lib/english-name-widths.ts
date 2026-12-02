@@ -181,4 +181,5 @@ export const EN_COUNTRY_EM: Readonly<Record<string, number>> = {
   'Papua New Guinea': 10.560,
   Nepal: 3.249,
   Zambia: 4.176,
+  Madagascar: 6.807,
 };

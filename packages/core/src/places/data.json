@@ -98,7 +98,8 @@
     { "id": "jordan", "nameZh": "約旦", "nameEn": "Jordan", "aliases": [], "group": "middle-east" },
     { "id": "papua-new-guinea", "nameZh": "巴布亞新畿內亞", "nameEn": "Papua New Guinea", "aliases": ["巴布亞新幾內亞"], "group": "oceania" },
     { "id": "nepal", "nameZh": "尼泊爾", "nameEn": "Nepal", "aliases": [], "group": "south-central-asia" },
-    { "id": "zambia", "nameZh": "贊比亞", "nameEn": "Zambia", "aliases": ["尚比亞"], "group": "africa" }
+    { "id": "zambia", "nameZh": "贊比亞", "nameEn": "Zambia", "aliases": ["尚比亞"], "group": "africa" },
+    { "id": "madagascar", "nameZh": "馬達加斯加", "nameEn": "Madagascar", "aliases": [], "group": "africa" }
   ],
   "regions": [
     { "id": "japan-hokkaido", "countryId": "japan", "nameZh": "北海道", "nameEn": "Hokkaido", "aliases": [] },
@@ -348,7 +349,8 @@
     { "id": "papua-new-guinea-papua-new-guinea", "countryId": "papua-new-guinea", "nameZh": "巴布亞新畿內亞", "nameEn": "Papua New Guinea", "aliases": ["巴布亞新幾內亞"] },
     { "id": "nepal-nepal", "countryId": "nepal", "nameZh": "尼泊爾", "nameEn": "Nepal", "aliases": [] },
     { "id": "zambia-zambia", "countryId": "zambia", "nameZh": "贊比亞", "nameEn": "Zambia", "aliases": ["尚比亞"] },
-    { "id": "indonesia-java", "countryId": "indonesia", "nameZh": "爪哇", "nameEn": "Java", "aliases": [] }
+    { "id": "indonesia-java", "countryId": "indonesia", "nameZh": "爪哇", "nameEn": "Java", "aliases": [] },
+    { "id": "madagascar-madagascar", "countryId": "madagascar", "nameZh": "馬達加斯加", "nameEn": "Madagascar", "aliases": [] }
   ],
   "cities": [
     { "id": "japan-hokkaido-sapporo", "regionId": "japan-hokkaido", "nameZh": "札幌", "nameEn": "Sapporo", "aliases": [] },
@@ -1817,6 +1819,7 @@
     { "id": "kyrgyzstan-kyrgyzstan-issyk-kul", "regionId": "kyrgyzstan-kyrgyzstan", "nameZh": "伊塞克湖", "nameEn": "Issyk-Kul", "aliases": [] },
 
     { "id": "malaysia-peninsular-teluk-intan", "regionId": "malaysia-peninsular", "nameZh": "安順", "nameEn": "Teluk Intan", "aliases": [] },
+    { "id": "malaysia-peninsular-butterworth", "regionId": "malaysia-peninsular", "nameZh": "北海", "nameEn": "Butterworth", "aliases": [] },
     { "id": "malta-malta-valletta", "regionId": "malta-malta", "nameZh": "華雷塔", "nameEn": "Valletta", "aliases": ["瓦萊塔"] },
     { "id": "greenland-greenland-ilulissat", "regionId": "greenland-greenland", "nameZh": "伊盧利薩特", "nameEn": "Ilulissat", "aliases": [] },
     { "id": "greenland-greenland-sisimiut", "regionId": "greenland-greenland", "nameZh": "西西繆特", "nameEn": "Sisimiut", "aliases": [] },
@@ -1856,6 +1859,9 @@
     { "id": "indonesia-java-yogyakarta", "regionId": "indonesia-java", "nameZh": "日惹", "nameEn": "Yogyakarta", "aliases": [] },
     { "id": "indonesia-java-surabaya", "regionId": "indonesia-java", "nameZh": "泗水", "nameEn": "Surabaya", "aliases": [] },
     { "id": "zambia-zambia-livingstone", "regionId": "zambia-zambia", "nameZh": "利溫斯頓", "nameEn": "Livingstone", "aliases": ["李文斯頓"] },
+    { "id": "madagascar-madagascar-antananarivo", "regionId": "madagascar-madagascar", "nameZh": "塔那那利佛", "nameEn": "Antananarivo", "aliases": ["塔那那利彿", "安塔那那利佛"] },
+    { "id": "madagascar-madagascar-morondava", "regionId": "madagascar-madagascar", "nameZh": "穆龍達瓦", "nameEn": "Morondava", "aliases": [] },
+    { "id": "madagascar-madagascar-andasibe", "regionId": "madagascar-madagascar", "nameZh": "昂達西貝", "nameEn": "Andasibe", "aliases": [] },
     { "id": "poland-poland-gdansk", "regionId": "poland-poland", "nameZh": "格但斯克", "nameEn": "Gdańsk", "aliases": [] },
     { "id": "poland-poland-torun", "regionId": "poland-poland", "nameZh": "托倫", "nameEn": "Toruń", "aliases": [] },
     { "id": "poland-poland-poznan", "regionId": "poland-poland", "nameZh": "波茲南", "nameEn": "Poznań", "aliases": ["波兹南"] },

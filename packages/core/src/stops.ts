@@ -400,9 +400,10 @@ function readStops(dayHeadings: string[], index: PlacesIndex, excludeCityIds: st
 
 /**
  * Why a route left a place out: comparison and too-far for day lines and fallback text alike (extractDayLineStops),
- * airline and lone-country for fallback text only (extractFallbackStops).
+ * connection for day lines only (withoutFlightConnections), airline and lone-country for fallback text only
+ * (extractFallbackStops).
  */
-export type RouteRule = 'comparison' | 'airline' | 'too-far' | 'lone-country';
+export type RouteRule = 'connection' | 'comparison' | 'airline' | 'too-far' | 'lone-country';
 export interface RouteDrop { name: string; rule: RouteRule }
 export interface FallbackStopsResult { stops: Stop[]; dropped: RouteDrop[] }
 export interface DayLineStopsResult extends StopsResult { dropped: RouteDrop[] }
@@ -422,6 +423,15 @@ function dropList(index: PlacesIndex) {
   };
   return {
     dropped,
+    /** Each connection city (withoutFlightConnections) the route no longer has: one it only flew through. */
+    noteConnections(cityIds: string[], route: Stop[]): void {
+      for (const cityId of cityIds) {
+        const city = index.city(cityId);
+        if (city !== undefined && !route.some(stop => stop.cityId === cityId)) {
+          note({ countryId: index.region(city.regionId)?.countryId ?? '', regionId: city.regionId, cityId }, 'connection');
+        }
+      }
+    },
     /** The stops `keep` accepts, the others listed under `rule`. */
     keepOnly(stops: Stop[], keep: (stop: Stop) => boolean, rule: RouteRule): Stop[] {
       for (const stop of stops) if (!keep(stop)) note(stop, rule);
@@ -440,6 +450,301 @@ function dropList(index: PlacesIndex) {
       for (const stop of before) if (!kept.has(stopKey(stop)) && stop.cityId !== null && passedOver.has(stop.cityId)) note(stop, rule);
     },
   };
+}
+
+/** An airport, after a city's name: `杜拜機場` and `杜拜國際機場` name the city's airport, nothing more. */
+const AIRPORT_WORDS = ['國際機場', '国际机场', '機場', '机场', 'internationalairport', 'airport'];
+/** A chunk naming no place but a flight, an airport or a connection (`機場`, `乘坐阿聯酋航空`, `轉機`): neutral. */
+const FLIGHT_WORDS = [...AIRPORT_WORDS, '航班', '航機', '航空', '飛機', '飞机', ...TRANSIT_WORDS];
+
+/**
+ * Regions reached from Hong Kong by road, rail or ferry: a tour flying from Macau, Shenzhen or Guangzhou leaves from
+ * there (`香港 → 澳門 → 大阪`), it does not change planes there, so their cities are never a connection.
+ */
+const LAND_GATEWAY_REGION_IDS: readonly string[] = ['china-guangdong', 'macau-macau'];
+
+/** What one chunk of a day line is, for the connection rule. */
+type ChunkRead =
+  | { kind: 'home'; text: string }                  // a city the tour leaves from (Hong Kong; a Shenzhen start)
+  | { kind: 'place'; cityIds: string[]; text: string; groups: string[] } // any other city, a region or a country
+  | { kind: 'flight' }                              // an airport, a flight or a transit word, naming no place
+  | { kind: 'tag' }                                 // a bracketed country or region (`(阿聯酋)`, `[德國]`)
+  | { kind: 'other' };                              // anything else: a sight, a meal, a hotel, a note, a choice (`A/B`)
+
+/** Chunks a connection's neighbour is looked for past: flight words and country tags. */
+const isNeutral = (read: ChunkRead) => read.kind === 'flight' || read.kind === 'tag';
+
+/** The pieces of a day line: its chunks (as the shared rules split it) and what stands between them, in order. */
+function linePieces(line: string): { text: string; chunk: boolean; note: boolean }[] {
+  const between = new RegExp(`${BRACKETED.source}|${CHUNK_SEPARATORS.source}`, 'g');
+  const pieces: { text: string; chunk: boolean; note: boolean }[] = [];
+  let at = 0;
+  for (const match of line.matchAll(between)) {
+    pieces.push({ text: line.slice(at, match.index), chunk: true, note: false });
+    pieces.push({ text: match[0], chunk: false, note: /^[(（【[]/.test(match[0]) });
+    at = match.index + match[0].length;
+  }
+  pieces.push({ text: line.slice(at), chunk: true, note: false });
+  return pieces;
+}
+
+/**
+ * A flight connection is not a stop (task 81, owner instruction 2026-12-02): the day lines of a long-haul tour often
+ * name the city where it changes planes, `香港 → 杜拜 → 伊斯坦堡` on its first day and `伊斯坦堡 → 杜拜 → 香港` on its
+ * last, and without a transit word (TRANSIT_WORDS) the shared rules read it as a visit: a Turkey tour listed under the
+ * United Arab Emirates. Returns the day lines with each connection's mention blanked out (so the shared rules read the
+ * rest as before) and the cities blanked. Designed on the saved crawl logs of Big Line, Charming, EGL, Sunflower, Taste
+ * and Yummy (task 81), to leave a real stopover alone: wrongly dropping a visited place is worse than keeping a
+ * connection. On the plain reading of the day lines, a city is a connection only when:
+ * - it is a city alone in its country on the route (Mainland China, Macau and Taiwan counting as one, as for
+ *   loneStopOf), on a route with a place in another country: a hub abroad, never a city of the tour's own country
+ *   (`香港 → 赫爾辛基 → 羅凡尼米` keeps Helsinki), never a city the stated start or end names (statedCityIds), and
+ *   never one reached from Hong Kong by land (LAND_GATEWAY_REGION_IDS: a tour flying from Macau leaves from there);
+ * - one of its connection mentions (below) has Hong Kong on a side (`homeCityIds`: Hong Kong, and Shenzhen for a tour
+ *   starting there);
+ * - one of them shows it is flown through, not driven through: a flight word (`(航機)`, `轉機`, `飛機`) or an airport
+ *   on the way, or a place on the far side in another part of the world (Country.group): `香港 → 杜拜 → 羅馬`, but not
+ *   `香港 → 新加坡 → 新山` (a landing airport crossed by road) or `羅馬 → 梵蒂岡 → 香港` (a visit on the last day).
+ * Then each of its mentions that is a connection's goes, and only those. A mention is a connection's when:
+ * - it is bare: the city's name, alone or with an airport word (`杜拜`, `杜拜機場`, `杜拜(阿聯酋)`), not a sight named
+ *   after it (`杜拜購物中心`);
+ * - it has Hong Kong or another place on each side, at least one on its own line, past flight words and country tags.
+ *   A sight, a meal, a hotel, a note or any word that is not a place beside it is a visit (`香港 → 杜拜 → 酒店`), unless
+ *   a flight word stands between them (`大教堂 → (航機)杜拜`: the sight is where the flight left from). A side may be
+ *   on the next or previous line only through that line's near end naming the city (`香港 → 杜拜` | `杜拜 → 開羅`) or a
+ *   flight (`… → (航機)` | `杜拜 → 香港`), and with a flight on the way: without one, `香港 → 慕尼黑` | `慕尼黑 → 聖加倫`
+ *   may be a night in Munich, and it stays. A line naming nothing but the city (`杜拜`: a day there) is never passed.
+ *   The tour's first or last chunk has nothing beyond it, which counts only with Hong Kong on the other side;
+ * - every line before it, or every line after it, is a travel line: one with a connection's mention of the city, or
+ *   with nothing but Hong Kong, flight words and country tags. So only the first and last days' mentions go; a
+ *   mention mid-tour stays.
+ * A mention that is not a connection's stays, so a tour that flies in through Dubai and also spends days there keeps
+ * Dubai where it spends them. Guards (task 81 fix round 1): the flight that lets a side cross to another day line must
+ * be on that side (a flight on the other side says how the tour came, not how it leaves); a blank day line between is
+ * a day at the city; a city is never a connection when every day line is a travel line (a whole tour on one line); a
+ * tour whose lines show no stay at all (no sight, meal, hotel or other word, no day naming one place) loses nothing;
+ * and when blanking would leave no stop, nothing is blanked. Fix round 2: both legs of a mention must be shown flown,
+ * the one on its own line too (a flight word passed, an airport in the mention or its neighbour, a neighbour in another
+ * part of the world, or the same neighbour flown to on that line), so `布達佩斯 → 布拉格` | `布拉格機場 → 香港` keeps
+ * Prague; a leg back to Hong Kong from abroad counts as a flight. Not a connection either, by design: a choice of hubs (`杜拜/多哈`, Taste's own rule:
+ * scraper operators/taste/route.ts, applied before this), and a hub beside a word the places data does not know.
+ */
+export function withoutFlightConnections(
+  dayHeadings: string[], index: PlacesIndex, homeCityIds: readonly string[], statedCityIds: ReadonlySet<string> = new Set(),
+): { headings: string[]; cityIds: string[] } {
+  const home = new Set(homeCityIds);
+  const route = readStops(dayHeadings, index, [...homeCityIds], {}).stops;
+  const countryOf = (stop: Stop) => (index.country(stop.countryId)?.group === 'china' ? 'china' : stop.countryId);
+  const placesPerCountry = new Map<string, Set<string>>();
+  for (const stop of route) placesPerCountry.set(countryOf(stop), (placesPerCountry.get(countryOf(stop)) ?? new Set()).add(stopKey(stop)));
+  const candidates = new Set(route.filter(stop => stop.cityId !== null && !statedCityIds.has(stop.cityId)
+    && !LAND_GATEWAY_REGION_IDS.includes(stop.regionId)
+    && placesPerCountry.size >= 2 && placesPerCountry.get(countryOf(stop))!.size === 1).map(stop => stop.cityId!));
+  if (candidates.size === 0) return { headings: dayHeadings, cityIds: [] };
+
+  const cityNames = containedNameList(index);
+  const notPlaces = notPlaceList(index);
+  /** The part of the world a country is in (Country.group: europe, middle-east, …). */
+  const groupOf = (countryId: string | undefined) => (countryId === undefined ? '' : index.country(countryId)?.group ?? '');
+  const readChunk = (text: string): ChunkRead | undefined => {
+    const token = text.trim();
+    if (token === '') return undefined;
+    if (TRANSIT_WORDS.some(word => token.includes(word))) return { kind: 'flight' };
+    if (token.split(ALTERNATIVE_SEPARATORS).filter(part => part.trim() !== '').length > 1) return { kind: 'other' };
+    let cities = index.findCity(token);
+    if (cities.length === 0) cities = citiesContainedIn(token, index, cityNames, notPlaces);
+    if (cities.length > 0) {
+      const away = cities.filter(city => !home.has(city.id));
+      if (away.length === 0) return { kind: 'home', text: token };
+      const groups = away.map(city => groupOf(index.region(city.regionId)?.countryId));
+      return { kind: 'place', cityIds: away.map(city => city.id), text: token, groups };
+    }
+    const regions = index.findRegion(token);
+    const countries = index.findCountry(token);
+    if (regions.length > 0 || countries.length > 0) {
+      const groups = [...regions.map(region => groupOf(region.countryId)), ...countries.map(country => groupOf(country.id))];
+      return { kind: 'place', cityIds: [], text: token, groups };
+    }
+    const key = normaliseName(token);
+    return FLIGHT_WORDS.some(word => key.includes(word)) ? { kind: 'flight' } : { kind: 'other' };
+  };
+
+  /**
+   * A bracketed note: a flight mark (`(航機)`) or the country or region of the place beside it (`杜拜(阿聯酋)`) is
+   * neutral; any other note (`(車程約1小時)`, `【哈利法塔】`) is a visit's.
+   */
+  const readNote = (text: string): ChunkRead => {
+    const inside = text.slice(1, -1).trim();
+    if (inside === '') return { kind: 'tag' };
+    if (index.findCountry(inside).length > 0 || index.findRegion(inside).length > 0) return { kind: 'tag' };
+    const key = normaliseName(inside);
+    return FLIGHT_WORDS.some(word => key === word || key === `乘${word}`) ? { kind: 'flight' } : { kind: 'other' };
+  };
+
+  // Each line: its day marker, its pieces, and its chunks read (notes between the chunks they split).
+  const lines = dayHeadings.map(heading => {
+    const marker = DAY_MARKER.exec(heading)?.[0] ?? '';
+    const pieces = linePieces(heading.slice(marker.length));
+    const chunks = pieces.flatMap((piece, at) => {
+      if (piece.note) return [{ at, read: readNote(piece.text) }];
+      const read = piece.chunk ? readChunk(piece.text) : undefined;
+      return read === undefined ? [] : [{ at, read }];
+    });
+    return { marker, pieces, chunks };
+  });
+
+  const bareNames = (cityId: string) => {
+    const city = index.city(cityId);
+    return new Set(city === undefined ? [] : index.matchNames(city).map(normaliseName));
+  };
+  const isBare = (text: string, names: ReadonlySet<string>) => {
+    const key = normaliseName(text);
+    const suffix = AIRPORT_WORDS.find(word => key.endsWith(word) && key.length > word.length);
+    return names.has(key) || (suffix !== undefined && names.has(key.slice(0, -suffix.length)));
+  };
+  const names = (read: ChunkRead, cityId: string) => read.kind === 'place' && read.cityIds.includes(cityId);
+
+  /** The part of the world Hong Kong (and a Shenzhen start) is in. */
+  const homeGroup = groupOf(index.region(index.city(homeCityIds[0] ?? '')?.regionId ?? '')?.countryId);
+  const hasAirportWord = (read: ChunkRead) =>
+    (read.kind === 'place' || read.kind === 'home') && AIRPORT_WORDS.some(word => normaliseName(read.text).includes(word));
+
+  /**
+   * Each mention of the city (a chunk naming it): whether it is a connection's (`ok`, see above), whether it shows a
+   * flight (`flown`) and whether Hong Kong is on a side (`besideHome`). A side is the nearest chunk past flight words,
+   * country tags and other bare mentions of the city, along the tour's lines in order.
+   */
+  const mentionsOf = (cityId: string) => {
+    const bare = bareNames(cityId);
+    const cityGroup = groupOf(index.region(index.city(cityId)?.regionId ?? '')?.countryId);
+    const isBareMention = (read: ChunkRead) => read.kind === 'place' && names(read, cityId) && isBare(read.text, bare);
+    const onlyTheCity = lines.map(line => line.chunks.some(chunk => isBareMention(chunk.read))
+      && line.chunks.every(chunk => isNeutral(chunk.read) || isBareMention(chunk.read)));
+    const sequence = lines.flatMap((line, l) => line.chunks.map(chunk => ({ line: l, at: chunk.at, read: chunk.read })));
+    const raw = sequence.flatMap(({ line: l, at: piece, read: mention }, at) => {
+      if (!names(mention, cityId)) return [];
+      const visit = { read: { kind: 'other' } as ChunkRead, sameLine: false };
+      // A flight word right beside the mention, on its line, past country tags: `(航機)杜拜(阿聯酋)`.
+      const flightNext = (step: number) => {
+        for (let i = at + step; i >= 0 && i < sequence.length && sequence[i].line === l; i += step) {
+          if (sequence[i].read.kind !== 'tag') return sequence[i].read.kind === 'flight';
+        }
+        return false;
+      };
+      const flightBeside = flightNext(-1) || flightNext(1);
+      const side = (step: number): { read: ChunkRead; sameLine: boolean; flew?: boolean } | null => {
+        let line = l;
+        let entered = false; // in another line, past its first chunk that is not neutral
+        let flightAtEnd = false; // a flight word at that line's near end (`… → 里斯本機場 → (航機)` | `杜拜 → 香港`)
+        // A flight on this side only (fix round 1): one on the other side says how the tour came, not how it leaves,
+        // so `香港 → (航機)維爾紐斯` | `維爾紐斯 → 里加` is a day in Vilnius.
+        // Nor an airport in the mention itself (fix round 2): `布拉格機場 → 香港` says how the tour leaves, not that it
+        // flew into Prague the day before.
+        let flown = false;
+        let flightPassed = false; // a flight word between the mention and here, on this side
+        for (let i = at + step; i >= 0 && i < sequence.length; i += step) {
+          const { line: other, read } = sequence[i];
+          if (other !== line) {
+            // A day line with nothing on it between them is a day spent at the city.
+            if (Math.abs(other - line) > 1) return visit;
+            line = other;
+            entered = false;
+            flightAtEnd = false;
+            if (onlyTheCity[other]) return visit;
+          }
+          if (read.kind === 'flight') {
+            flown = true;
+            flightPassed = true;
+            if (other !== l && !entered) flightAtEnd = true;
+          }
+          if (isNeutral(read)) continue;
+          if (hasAirportWord(read)) flown = true;
+          // Into another line only through a mention of the city or a flight at its near end (`香港 → 杜拜` |
+          // `杜拜 → 開普敦`).
+          if (other !== l && !entered) {
+            entered = true;
+            if (isBareMention(read)) continue;
+            if (!flightAtEnd) return visit;
+          }
+          if (isBareMention(read)) continue;
+          // Back to Hong Kong from a city abroad (never one reached by land, LAND_GATEWAY_REGION_IDS) is a flight.
+          if (other !== l && !flown && read.kind !== 'home') return visit;
+          // Past a flight word, a sight is where the flight left from or goes to, not the city's: `大教堂 → (航機)杜拜`.
+          if (read.kind === 'other' && flightPassed) {
+            return { read: { kind: 'place', cityIds: [], text: '', groups: [] }, sameLine: other === l, flew: true };
+          }
+          return { read, sameLine: other === l, flew: flightPassed };
+        }
+        return null;
+      };
+      const beside = isBareMention(mention) && !onlyTheCity[l] ? [side(-1), side(1)] : [];
+      const isPlace = (found: { read: ChunkRead } | null) => found !== null
+        && (found.read.kind === 'home' || (found.read.kind === 'place' && !names(found.read, cityId)));
+      const isHome = (found: { read: ChunkRead } | null) => found?.read.kind === 'home';
+      // Nothing beyond it (the tour's first or last chunk) only when Hong Kong is on the other side.
+      const placed = beside.length === 2 && beside.some(found => found?.sameLine === true)
+        && ((isPlace(beside[0]) && isPlace(beside[1]))
+          || (beside[0] === null && isHome(beside[1])) || (beside[1] === null && isHome(beside[0])));
+      // Each leg, to its neighbour, shown to be flown (fix round 2): a leg to another day line already needed a flight
+      // on its way; a leg on the mention's own line needs a flight word passed, an airport in the mention or the
+      // neighbour, or a neighbour in another part of the world (`香港 → 杜拜`, not `布達佩斯 → 布拉格`).
+      const legs = beside.map(found => {
+        if (found === null) return null;
+        const neighbour = found.read.kind === 'place' ? found.read.cityIds : [];
+        const group = found.read.kind === 'place' ? found.read.groups : found.read.kind === 'home' ? [homeGroup] : [];
+        const flown = !found.sameLine || found.flew === true || hasAirportWord(mention) || hasAirportWord(found.read)
+          || (group.length > 0 && !group.includes(cityGroup));
+        return { neighbour, flown };
+      });
+      // A sign that the city is flown through, not driven through: a flight word or an airport on the way, or a place
+      // on the far side in another part of the world (`香港 → 杜拜 → 羅馬`, not `香港 → 新加坡 → 新山`).
+      const flown = placed && (hasAirportWord(mention) || flightBeside || beside.some(found => found?.flew === true
+        || (found?.read.kind === 'place' && !found.read.groups.includes(cityGroup))));
+      return [{ line: l, at: piece, placed, flown, legs, besideHome: placed && beside.some(found => found?.read.kind === 'home') }];
+    });
+    // A leg not shown flown is, when another mention on its line flies to or from the same neighbour (`伊斯坦堡 → 杜拜`
+    // beside `伊斯坦堡機場 → 杜拜機場`: one flight, named twice). Then a mention is a connection's only when every leg is.
+    const flownFrom = (line: number) => new Set(raw.filter(m => m.line === line)
+      .flatMap(m => m.legs.flatMap(leg => (leg?.flown === true ? leg.neighbour : []))));
+    return raw.map(m => {
+      const flownNeighbours = flownFrom(m.line);
+      const ok = m.placed && m.legs.every(leg => leg === null || leg.flown || leg.neighbour.some(id => flownNeighbours.has(id)));
+      return { line: m.line, at: m.at, ok, flown: ok && m.flown, besideHome: ok && m.besideHome };
+    });
+  };
+
+  // When the day lines cannot tell a visit from a connection, nothing goes (fix round 1): a tour none of whose lines
+  // shows a stay (a sight, a meal, a hotel, any word that is not a place or a flight, or a day naming one place) is a
+  // list of flights, `香港 → (航機)開羅` | `開羅 → (航機)杜拜` | …, where any city may be a visit.
+  const placesOn = (line: (typeof lines)[number]) => line.chunks.filter(chunk => chunk.read.kind === 'place').length;
+  const showsAStay = lines.some(line => line.chunks.some(chunk => chunk.read.kind === 'other') || placesOn(line) === 1
+    && line.chunks.every(chunk => chunk.read.kind === 'place' || isNeutral(chunk.read)));
+  if (!showsAStay) return { headings: dayHeadings, cityIds: [] };
+
+  const found: string[] = [];
+  const blank = new Set<string>(); // `line:piece`
+  for (const cityId of candidates) {
+    const mentions = mentionsOf(cityId);
+    if (!mentions.some(m => m.besideHome) || !mentions.some(m => m.flown)) continue;
+    // A travel line: one with a connection's mention of the city, or with nothing but Hong Kong and flight words.
+    const travel = lines.map((line, l) => mentions.some(m => m.ok && m.line === l)
+      || line.chunks.every(chunk => chunk.read.kind === 'home' || isNeutral(chunk.read)));
+    // Somewhere the tour is not on its way through the city: a whole tour on one line (`香港 → 杜拜 → 開羅 → 香港`)
+    // has no such line, and keeps every place (fix round 1).
+    if (travel.every(Boolean)) continue;
+    const connecting = mentions.filter(m => m.ok
+      && (travel.slice(0, m.line).every(Boolean) || travel.slice(m.line + 1).every(Boolean)));
+    if (connecting.length === 0) continue;
+    found.push(cityId);
+    for (const m of connecting) blank.add(`${m.line}:${m.at}`);
+  }
+  if (found.length === 0) return { headings: dayHeadings, cityIds: [] };
+  const headings = lines.map((line, l) => line.pieces.some((_, at) => blank.has(`${l}:${at}`))
+    ? line.marker + line.pieces.map((piece, at) => (blank.has(`${l}:${at}`) ? ' ' : piece.text)).join('')
+    : dayHeadings[l]);
+  // Never a route emptied (fix round 1): a route of connections only is no route, so then nothing goes.
+  if (readStops(headings, index, [...homeCityIds], {}).stops.length === 0) return { headings: dayHeadings, cityIds: [] };
+  return { headings, cityIds: found };
 }
 
 /**
@@ -489,6 +794,8 @@ function withinReachOfTrip(
 /**
  * The route the day headings name (extractStops: excluded cities, transit chunks, the lone collision-name outlier),
  * with the two rules fallback text also gets (owner decision 2026-11-15), in this order:
+ * - a flight connection is not a stop (withoutFlightConnections, task 81; day lines only): its mentions are blanked
+ *   before anything is read, and a city it takes off the route is listed under 'connection';
  * - comparisons are not places, while reading (COMPARISON_PREFIXES, COMPARISON_SUFFIXES: `東方威尼斯`), so they come
  *   before the excluded cities and the outlier rule, as for fallback text;
  * - the outlier rule (loneForeignStopAt, unchanged) runs inside each reading. A stop it removes in the plain reading
@@ -513,14 +820,18 @@ export function extractDayLineStops(
   statedCityIds: ReadonlySet<string> = new Set(),
 ): DayLineStopsResult {
   const drops = dropList(index);
-  const plain = readStops(dayHeadings, index, excludeCityIds, { areaUncountedCityIds: statedCityIds });
-  const read = readStops(dayHeadings, index, excludeCityIds, { comparisonsAreNotPlaces: true, areaUncountedCityIds: statedCityIds });
+  // A flight connection is no stop (task 81): its mentions are blanked before the day lines are read.
+  const connections = withoutFlightConnections(dayHeadings, index, excludeCityIds, statedCityIds);
+  const headings = connections.headings;
+  const plain = readStops(headings, index, excludeCityIds, { areaUncountedCityIds: statedCityIds });
+  const read = readStops(headings, index, excludeCityIds, { comparisonsAreNotPlaces: true, areaUncountedCityIds: statedCityIds });
   const outlier = plain.outlier;
   if (outlier !== undefined && read.stops.some(stop => stopKey(stop) === stopKey(outlier))) {
     read.stops = withoutRepeats(read.stops.filter(stop => stopKey(stop) !== stopKey(outlier)));
     const name = placeName(outlier, index);
     if (!read.unmatched.includes(name)) read.unmatched.push(name);
   }
+  drops.noteConnections(connections.cityIds, plain.stops);
   drops.noteRemoved(plain.stops, read, 'comparison');
   const stops = withinReachOfTrip(read.stops, days, index, drops, 'when-fewer', statedCityIds);
   return { stops, unmatched: read.unmatched, dropped: drops.dropped };

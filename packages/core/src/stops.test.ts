@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { eachPlaceOnce, extractDayLineStops, extractFallbackStops, extractStops, places, buildPlacesIndex } from './index';
+import {
+  eachPlaceOnce, extractDayLineStops, extractFallbackStops, extractStops, normaliseTour, places, buildPlacesIndex,
+  tourVisitsCountry, withoutFlightConnections,
+} from './index';
 import type { PlacesIndex, Stop, StopsResult } from './index';
 
 /** Maps stops to city nameZh, or region nameZh when cityId is null. */
@@ -488,6 +491,27 @@ describe('extractStops on crawled headings', () => {
     expect(ids(extractStops(['吉隆坡 ~ 安順 ~ 怡保'], places)))
       .toEqual(['malaysia-peninsular-kuala-lumpur', 'malaysia-peninsular-teluk-intan', 'malaysia-peninsular-ipoh']);
   });
+
+  it('reads 北海 as Beihai, Guangxi, alone or on a China route, and as Butterworth (Penang) on a Malaysia route (task 81b)', () => {
+    // Alone, no country is known: China's entry comes first, and the name is reported for review.
+    const alone = extractStops(['香港 → 北海'], places);
+    expect(ids(alone)).toEqual(['china-guangxi-beihai']);
+    expect(alone.unmatched).toEqual(['北海']);
+    expect(ids(extractStops(['南寧 → 北海 → 潿洲島'], places))[1]).toBe('china-guangxi-beihai');
+    expect(ids(extractStops(['湛江 → 北海'], places))).toEqual(['china-guangdong-zhanjiang', 'china-guangxi-beihai']);
+    // Beside Penang, before or after it: the country already visited, or the one the rest of the lines name.
+    expect(ids(extractStops(['香港 → 檳城 → 北海', '北海 → 檳城'], places)))
+      .toEqual(['malaysia-peninsular-penang', 'malaysia-peninsular-butterworth', 'malaysia-peninsular-penang']);
+    const first = extractStops(['香港 → 北海', '北海 → 檳城'], places);
+    expect(ids(first)).toEqual(['malaysia-peninsular-butterworth', 'malaysia-peninsular-penang']);
+    expect(first.unmatched).toEqual([]);
+  });
+
+  it('reads Madagascar\'s places, so 穆龍達瓦 (Morondava) is no longer 隆達 (Ronda) read inside it (task 81b)', () => {
+    expect(names(extractStops(['塔那那利彿', '安塔那那利佛 → 穆龍達瓦 → 猴麵包樹大道', '穆龍達瓦 → 塔那那利佛 → 昂達西貝'], places)))
+      .toEqual(['塔那那利佛', '穆龍達瓦', '塔那那利佛', '昂達西貝']);
+    expect(names(extractStops(['塞維爾 → 隆達'], places))).toEqual(['塞維爾', '隆達']);
+  });
 });
 
 describe('Songdo: Incheon\'s and Busan\'s', () => {
@@ -968,5 +992,141 @@ describe('eachPlaceOnce: the route as shown, each place once where it is first v
     expect(once[0]).toBe(route[0]);
     expect(once).toEqual([dubai, sharjah, abuDhabi]);
     expect(route).toEqual(copy);
+  });
+});
+
+describe('a flight connection is not a stop (task 81)', () => {
+  // Day lines made of place names and plain travel words, in the shapes the saved crawl logs show (no operator text).
+  const read = (headings: string[], days = 9) => {
+    const r = extractDayLineStops(headings, days, places);
+    return { names: names(r), dropped: r.dropped };
+  };
+
+  it('the owner\'s report: Dubai, where a Turkey tour changes planes going and coming back, is no stop', () => {
+    const turkey = [
+      '香港 → 杜拜 → 伊斯坦堡 香港機場 → 杜拜機場 → 伊斯坦堡機場 → 伊斯坦堡 → 藍色清真寺',
+      '伊斯坦堡 → 古薩達斯', '古薩達斯 → 棉花堡', '棉花堡 → 卡帕多奇亞', '卡帕多奇亞 → 伊斯坦堡',
+      '伊斯坦堡 → 杜拜 伊斯坦堡 → 加拉達塔 → 伊斯坦堡機場 → 杜拜機場',
+      '杜拜 → 香港 杜拜機場 香港機場',
+    ];
+    expect(read(turkey)).toEqual({
+      names: ['伊斯坦堡', '古薩達斯', '棉花堡', '卡帕多奇亞', '伊斯坦堡'],
+      dropped: [{ name: '杜拜', rule: 'connection' }],
+    });
+    // The stored route, and so the country and region the tour is listed under, follow: not the Emirates.
+    const r = normaliseTour({
+      operatorId: 'bigline', code: 'LMEK09', url: 'https://example.test/LMEK09', title: '', days: 9, nights: null,
+      dayHeadings: turkey, startPoint: '香港國際機場', endPoint: null, fromPriceHkd: 9999,
+      departures: [{ date: '2027-01-10', priceHkd: 9999 }],
+    }, places, '2026-12-02');
+    expect(r.ok && tourVisitsCountry(r.tour.stops, 'uae')).toBe(false);
+    expect(r.ok && tourVisitsCountry(r.tour.stops, 'turkey')).toBe(true);
+    expect(r.ok && r.tour.start).toEqual({ kind: 'hk', label: null });
+    expect(r.ok && r.dayHeadingsDropped).toEqual([{ name: '杜拜', rule: 'connection' }]);
+  });
+
+  it('a hub flown through on the first and last days, flight marks and country tags beside it, is no stop', () => {
+    expect(read(['香港 → (航機)杜拜(阿聯酋)', '杜拜(阿聯酋) → (航機)開羅(埃及) → 博物館', '開羅 → 樂蜀',
+      '開羅 → 機場 → (航機)杜拜(阿聯酋)', '杜拜(阿聯酋) → (航機)香港'])).toEqual({
+      names: ['開羅', '樂蜀', '開羅'], dropped: [{ name: '杜拜', rule: 'connection' }],
+    });
+    // Past a flight mark, a sight is where the flight left from, not the hub's.
+    expect(read(['香港 → (航機)伊斯坦堡 → (航機)雅典', '雅典 → 衛城', '雅典 → 大教堂 → (航機)伊斯坦堡', '伊斯坦堡 → (航機)香港']).names)
+      .toEqual(['雅典']);
+    // Beijing on the way to Central Asia, Kuala Lumpur on the way to Perth.
+    expect(read(['香港 → (航機)北京 → 阿拉木圖', '阿拉木圖 → 市內觀光 → 比什凱克', '塔什干 → 北京 → (航機)香港']).names)
+      .toEqual(['阿拉木圖', '比什凱克', '塔什干']);
+    // Without a flight mark, Hong Kong to Beijing may be by train (one part of the world): Beijing stays (fix round 2).
+    expect(read(['香港 → 北京 → 阿拉木圖', '阿拉木圖 → 市內觀光 → 比什凱克', '塔什干 → 北京 → 香港']).names)
+      .toEqual(['北京', '阿拉木圖', '比什凱克', '塔什干', '北京']);
+    expect(read(['香港 → 吉隆坡 → 珀斯', '珀斯', '珀斯 → 吉隆坡 → 香港'], 7).names).toEqual(['珀斯']);
+  });
+
+  it('a city the tour spends time in stays, even when it is also flown through', () => {
+    // Days of sightseeing in Dubai on the way: only the flight home through it goes.
+    expect(read(['香港 → (航機)杜拜', '杜拜 → 市內觀光', '杜拜 → (航機)伊斯坦堡', '伊斯坦堡 → 卡帕多奇亞',
+      '卡帕多奇亞 → (航機)杜拜 → (航機)香港']).names).toEqual(['杜拜', '伊斯坦堡', '卡帕多奇亞']);
+    // A day naming only the city is a day there.
+    expect(read(['香港 → (航機)杜拜 → (航機)伊斯坦堡', '伊斯坦堡 → 古薩達斯', '古薩達斯 → (航機)杜拜', '杜拜', '杜拜 → (航機)香港']).names)
+      .toEqual(['伊斯坦堡', '古薩達斯', '杜拜']);
+    // A hotel, a meal or a sight beside it is a visit.
+    expect(read(['香港 → 杜拜 → 酒店', '杜拜 → 開羅', '開羅 → 樂蜀']).names).toEqual(['杜拜', '開羅', '樂蜀']);
+    expect(read(['香港 → 杜拜購物中心 → 開羅', '開羅 → 樂蜀']).names).toEqual(['杜拜', '開羅', '樂蜀']);
+  });
+
+  it('a night at the hub may stay: from one day to the next only with a flight on the way', () => {
+    // Landing in Munich, driving on the next morning: maybe a night there, so Munich stays.
+    expect(read(['香港 → 慕尼黑[德國]', '慕尼黑 → 聖加倫[瑞士] → 華多茲', '華多茲 → 琉森']).names)
+      .toEqual(['慕尼黑', '聖加倫', '華多茲', '琉森']);
+    // Flown in and flown out again the next day: a connection.
+    expect(read(['香港 → (航機)慕尼黑[德國]', '慕尼黑 → (航機)聖加倫[瑞士] → 華多茲', '華多茲 → 琉森 → 市內觀光']).names)
+      .toEqual(['聖加倫', '華多茲', '琉森']);
+  });
+
+  it('not a connection: a city of the tour\'s own country, a place driven through, a visit on the last day', () => {
+    expect(read(['香港 → 赫爾辛基 → 羅凡尼米', '羅凡尼米', '羅凡尼米 → 赫爾辛基 → 香港']).names).toEqual(['赫爾辛基', '羅凡尼米', '赫爾辛基']);
+    // Singapore and Johor are in one part of the world and nothing says the tour flies on: a landing crossed by road.
+    expect(read(['香港 → 新加坡 → 新山', '新山 → 馬六甲'], 5).names).toEqual(['新加坡', '新山', '馬六甲']);
+    // The Vatican beside Rome on the way home is a visit.
+    expect(read(['香港 → 羅馬', '羅馬 → 佛羅倫斯', '佛羅倫斯 → 羅馬 → 梵蒂岡 → 香港']).names).toEqual(['羅馬', '佛羅倫斯', '羅馬', '梵蒂岡']);
+    // Macau, reached by land, is where a tour flies from (the too-far rule's tests keep it too).
+    expect(read(['香港 → 澳門 → 大阪', '大阪 → 京都', '大阪 → 澳門 → 香港'], 5).names).toEqual(['澳門', '大阪', '京都', '大阪', '澳門']);
+    // A choice of hubs is left to the operator's parser (Taste's connections rule), as before.
+    expect(read(['香港 → 杜拜/伊斯坦堡 → 開羅', '開羅 → 樂蜀']).names).toEqual(['杜拜', '伊斯坦堡', '開羅', '樂蜀']);
+  });
+
+  describe('fix round 1: a visited place is never taken for a connection', () => {
+    it('a flight on one side of the city does not carry the tour across a day line on the other side', () => {
+      // Flown into Vilnius, then a day there: the Baltic route keeps its three capitals.
+      expect(read(['香港 → (航機)維爾紐斯', '維爾紐斯 → 里加', '里加 → 塔林', '塔林 → (航機)香港']).names)
+        .toEqual(['維爾紐斯', '里加', '塔林']);
+      expect(read(['香港 → (航機)維也納', '維也納 → 布拉迪斯拉發', '布拉迪斯拉發 → 布達佩斯', '布達佩斯 → (航機)香港']).names)
+        .toEqual(['維也納', '布拉迪斯拉發', '布達佩斯']);
+      // Driven back to Tbilisi, a night there, flown home through a connection the next day: Tbilisi stays at the end.
+      expect(read(['香港 → 轉機 → 埃里溫', '埃里溫 → 塞凡', '塞凡 → 第比利斯', '第比利斯 → 轉機 → 香港']).names)
+        .toEqual(['埃里溫', '塞凡', '第比利斯']);
+      // The night-at-the-hub case with a flight mark on the first day only: Munich stays.
+      expect(read(['香港 → (航機)慕尼黑[德國]', '慕尼黑 → 聖加倫[瑞士] → 華多茲', '華多茲 → 琉森']).names)
+        .toEqual(['慕尼黑', '聖加倫', '華多茲', '琉森']);
+    });
+
+    it('fix round 2: driven into the last (or out of the first) city and flown home from it the next day, it stays', () => {
+      const prague = ['香港 → (航機)維也納 → 美泉宮', '維也納 → 布達佩斯', '布達佩斯 → 布拉格'];
+      expect(read([...prague, '布拉格機場 → 香港']).names).toEqual(['維也納', '布達佩斯', '布拉格']);
+      expect(read([...prague, '布拉格機場 → (航機)香港']).names).toEqual(['維也納', '布達佩斯', '布拉格']);
+      const baltic = ['香港 → (航機)維爾紐斯 → 舊城', '維爾紐斯 → 里加', '里加 → 塔林'];
+      expect(read([...baltic, '機場 → (航機)香港']).names).toEqual(['維爾紐斯', '里加', '塔林']);
+      expect(read([...baltic, '(航機)香港']).names).toEqual(['維爾紐斯', '里加', '塔林']);
+      expect(read(['香港 → 轉機 → 巴庫 → 舊城', '巴庫 → 舍基', '舍基 → 第比利斯', '第比利斯機場 → 轉機 → 香港']).names)
+        .toEqual(['巴庫', '舍基', '第比利斯']);
+      // The mirror at the start: flown in, driven on the next day.
+      expect(read(['香港 → (航機)', '維爾紐斯 → 里加 → 舊城', '里加 → 塔林', '塔林 → (航機)香港']).names).toEqual(['維爾紐斯', '里加', '塔林']);
+      expect(read(['香港 → 維爾紐斯機場', '維爾紐斯 → 里加 → 舊城', '里加 → 塔林', '塔林 → (航機)香港']).names)
+        .toEqual(['維爾紐斯', '里加', '塔林']);
+    });
+
+    it('a day line with nothing on it between landing and flying on is a day there', () => {
+      expect(read(['香港 → (航機)杜拜', '', '杜拜 → (航機)開羅', '開羅 → 金字塔', '開羅 → (航機)香港']).names)
+        .toEqual(['杜拜', '開羅']);
+    });
+
+    it('a whole tour on one line, or a tour of flights only, keeps every place: the lines cannot tell', () => {
+      expect(read(['香港 → 杜拜 → 開羅 → 香港']).names).toEqual(['杜拜', '開羅']);
+      expect(read(['香港 → 杜拜 → 開羅 → 金字塔 → 香港']).names).toEqual(['杜拜', '開羅']);
+      expect(read(['香港 → (航機)開羅', '開羅 → (航機)杜拜', '杜拜 → (航機)伊斯坦堡', '伊斯坦堡 → (航機)香港']).names)
+        .toEqual(['開羅', '杜拜', '伊斯坦堡']);
+    });
+  });
+
+  it('a city the stated start or end names is never a connection; the stated-ends step decides, as before', () => {
+    const lines = ['香港 → (航機)杜拜 → (航機)開羅', '開羅 → 金字塔 → 樂蜀', '樂蜀 → (航機)杜拜 → (航機)香港'];
+    expect(withoutFlightConnections(lines, places, ['hongkong-hongkong-hongkong']).cityIds).toEqual(['uae-uae-dubai']);
+    expect(withoutFlightConnections(lines, places, ['hongkong-hongkong-hongkong'], new Set(['uae-uae-dubai'])))
+      .toEqual({ headings: lines, cityIds: [] });
+  });
+
+  it('day lines without a connection are returned as they were', () => {
+    const lines = ['第一天 香港 → 大阪', '第二天 大阪 → 京都 → 奈良'];
+    expect(withoutFlightConnections(lines, places, ['hongkong-hongkong-hongkong'])).toEqual({ headings: lines, cityIds: [] });
   });
 });
