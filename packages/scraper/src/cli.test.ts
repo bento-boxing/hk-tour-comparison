@@ -782,18 +782,19 @@ describe('SCRAPERS', () => {
     }
   });
 
-  it('the nightly workflow scrapes every registered operator, except those awaiting their measured crawl', async () => {
-    /** Registered, but added to the nightly matrix only after a measured crawl has set its first-run floor. */
-    const awaitingMeasuredCrawl: string[] = [];
+  /** Registered, but left out of the nightly matrix: its site refused the crawl (HTTP 403 from 27 November 2026). */
+  const paused: string[] = ['charming'];
+  const nightlyOperators = () => Object.keys(SCRAPERS).filter(id => !paused.includes(id));
+
+  it('the nightly workflow scrapes every registered operator, except a paused one', async () => {
     const entries = matrixEntries(jobOf(await nightlyWorkflow(), 'scrape'));
-    expect(entries.map(entry => entry.operator).sort())
-      .toEqual(Object.keys(SCRAPERS).filter(id => !awaitingMeasuredCrawl.includes(id)).sort());
+    expect(entries.map(entry => entry.operator).sort()).toEqual(nightlyOperators().sort());
   });
 
   it('each nightly crawl job has its own time limit: Big Line 210 minutes (its runs took 142 to 164), the others 170', async () => {
     const scrape = jobOf(await nightlyWorkflow(), 'scrape');
     expect(Object.fromEntries(matrixEntries(scrape).map(entry => [entry.operator, entry.minutes])))
-      .toEqual(Object.fromEntries(Object.keys(SCRAPERS).map(id => [id, id === 'bigline' ? 210 : 170])));
+      .toEqual(Object.fromEntries(nightlyOperators().map(id => [id, id === 'bigline' ? 210 : 170])));
     expect(scrape.match(/^ {4}timeout-minutes:.*$/gm)).toEqual(['    timeout-minutes: ${{ matrix.minutes }}']);
     // The job keeps its name in the Actions tab, `scrape (bigline)`, rather than `scrape (bigline, 210)`.
     expect(scrape).toMatch(/^ {4}name: scrape \(\$\{\{ matrix\.operator \}\}\)$/m);
