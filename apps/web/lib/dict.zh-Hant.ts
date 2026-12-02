@@ -116,9 +116,9 @@ const zh = {
   'operator.title': '{operator}旅行團一覽｜{site}', // the whole <title> (the owner's form, full-width bar); {site} is site.name
   // The description (search results show it under the title): first what the site is, then the data. {places}: the
   // operator's top countries, '日本、韓國及台灣'.
-  'operator.description': '跟邊團是個人製作的旅行團比較網站，並非{operator}官方網站。現時列出{operator}的 {tours} 個旅行團，目的地包括{places}。',
-  'operator.descriptionNoPlaces': '跟邊團是個人製作的旅行團比較網站，並非{operator}官方網站。現時列出{operator}的 {tours} 個旅行團。',
-  'operator.descriptionNone': '跟邊團是個人製作的旅行團比較網站，並非{operator}官方網站。現時沒有列出{operator}的旅行團。',
+  'operator.description': '跟邊團是旅行團比較網站，並非{operator}官方網站。現時列出{operator}的 {tours} 個旅行團，目的地包括{places}。',
+  'operator.descriptionNoPlaces': '跟邊團是旅行團比較網站，並非{operator}官方網站。現時列出{operator}的 {tours} 個旅行團。',
+  'operator.descriptionNone': '跟邊團是旅行團比較網站，並非{operator}官方網站。現時沒有列出{operator}的旅行團。',
   'operator.heading': '{operator}的旅行團', // the page's <h1>, on the gold band
   'operator.count': '現時列出 {tours} 個旅行團。', // beside the <h1>, before any filter
   'operator.notOfficial': '本頁並非{operator}的網站，本網站與{operator}並無任何關連。', // under the <h1>

@@ -235,8 +235,8 @@ it('when the database cannot be read: a neutral heading (the site\'s name, not t
 
 const site = 'https://example.invalid';
 it.each([
-  ['zh-Hant', '專業旅運旅行團一覽｜跟邊團', '跟邊團是個人製作的旅行團比較網站，並非專業旅運官方網站。現時列出專業旅運的 1,234 個旅行團，目的地包括日本、韓國及台灣。', `${site}/operators/texpert`],
-  ['zh-Hans', '專業旅運旅行团一览｜跟邊團', '跟邊團是个人制作的旅行团比较网站，并非專業旅運官方网站。目前列出專業旅運的 1,234 个旅行团，目的地包括日本、韩国和台湾。', `${site}/zh-hans/operators/texpert`],
+  ['zh-Hant', '專業旅運旅行團一覽｜跟邊團', '跟邊團是旅行團比較網站，並非專業旅運官方網站。現時列出專業旅運的 1,234 個旅行團，目的地包括日本、韓國及台灣。', `${site}/operators/texpert`],
+  ['zh-Hans', '專業旅運旅行团一览｜跟邊團', '跟邊團是旅行团比较网站，并非專業旅運官方网站。目前列出專業旅運的 1,234 个旅行团，目的地包括日本、韩国和台湾。', `${site}/zh-hans/operators/texpert`],
   ['en', 'Group tours from Travel Expert | 跟邊團', 'An independent comparison site, not the Travel Expert website. Listing 1,234 group tours from Travel Expert, to destinations including Japan, South Korea and Taiwan.', `${site}/en/operators/texpert`],
 ] as const)('in %s the metadata: the owner\'s title, a description saying what the site is then the data, canonical without the query, hreflang, indexable', async (locale, title, description, canonical) => {
   const metadata = await metadataFor(locale, 'texpert', { dest: 'japan', page: '2' });
@@ -254,7 +254,7 @@ it.each([
 });
 
 it('the description without known countries, and with no tours (then noindex)', async () => {
-  const lead = { zh: '跟邊團是個人製作的旅行團比較網站，並非東瀛遊官方網站。', en: 'An independent comparison site, not the EGL Tours website. ' };
+  const lead = { zh: '跟邊團是旅行團比較網站，並非東瀛遊官方網站。', en: 'An independent comparison site, not the EGL Tours website. ' };
   expect((await metadataFor('zh-Hant', 'egl')).description).toBe(`${lead.zh}現時列出東瀛遊的 3 個旅行團。`);
   expect((await metadataFor('en', 'egl')).description).toBe(`${lead.en}Listing 3 group tours from EGL Tours.`);
   mocks.getOperatorListings.mockResolvedValue([{ ...egl, tours: 1 }]);
