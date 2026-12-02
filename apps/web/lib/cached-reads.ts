@@ -9,7 +9,8 @@ import type { Locale } from './i18n';
 
 /*
  * The website's six database reads, each result kept in Next.js's data cache and reused by every visitor
- * who asks the same question, so most page views make no query (the data changes once a night).
+ * who asks the same question, so most page views make no query (the tours change when a crawl saves them, every second night; what is still to
+ * come changes at Hong Kong's midnight, and today is part of every key that depends on it).
  *
  * A result handed to a page is at most an hour old (READ_CACHE_SECONDS), by the server's clock. Each entry carries
  * the time it was read (ageLimited). Once that is an hour ago, or more than CLOCK_TOLERANCE_SECONDS in the future,

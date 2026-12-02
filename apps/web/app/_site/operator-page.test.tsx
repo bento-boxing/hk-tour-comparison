@@ -148,9 +148,10 @@ it.each([
 });
 
 it.each([
-  ['zh-Hant', '資料為 11月10日'], ['zh-Hans', '数据为 11月10日'], ['en', 'Data from 10 Nov'],
+  ['zh-Hant', '資料為 11月9日'], ['zh-Hans', '数据为 11月9日'], ['en', 'Data from 9 Nov'],
 ] as const)('in %s an operator whose last good run is older than the rows\' limit gets the rows\' note in the band', async (locale, note) => {
-  mocks.getOperatorListings.mockResolvedValue([{ ...texpert, lastGoodRunAt: '2026-11-09T19:10:00.000Z' }]);
+  // 03:10 on 9 Nov in Hong Kong: more than 72 hours before the clock (12:00 on 12 Nov).
+  mocks.getOperatorListings.mockResolvedValue([{ ...texpert, lastGoodRunAt: '2026-11-08T19:10:00.000Z' }]);
   await renderPage(locale, 'texpert');
   expect(within(screen.getByRole('region', { name: /專業旅運|Travel Expert/ })).getAllByText(note)).toHaveLength(1);
 });

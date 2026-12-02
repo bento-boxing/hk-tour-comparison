@@ -371,16 +371,22 @@ describe('on the seed table', () => {
     });
   });
 
-  it('fallbackPriceHkd is the stored from-price, even when the computed fromPriceHkd differs', async () => {
-    // On 2026-12-26 the 7999 departure of egl:KIX5 has passed: the upcoming minimum is 8999,
-    // but a departure without its own price is still priced at the stored 7999.
+  it('fallbackPriceHkd is the stored from-price while a departure still to come carries it', async () => {
+    const searched = (await searchTours(db, { filters: { operators: ['egl'] }, sort: 'price', page: 1, today })).tours[0];
+    const byKey = (await getToursByKeys(db, ['egl:KIX5'], today)).get('egl:KIX5')!;
+    for (const kix of [searched, byKey]) expect([kix.fromPriceHkd, kix.fallbackPriceHkd]).toEqual([7999, 7999]);
+  });
+
+  it('fallbackPriceHkd never stays at the price of a departure that has passed (task 79)', async () => {
+    // On 2026-12-26 the 7999 departure of egl:KIX5 (12-18) has passed, with no run since: the stored from-price 7999
+    // was that departure's price, so a departure without its own price is priced at the lowest still to come, 8999.
     const later: IsoDate = '2026-12-26';
     const searched = (await searchTours(db, { filters: { operators: ['egl'] }, sort: 'price', page: 1, today: later })).tours[0];
     const byKey = (await getToursByKeys(db, ['egl:KIX5'], later)).get('egl:KIX5')!;
     for (const kix of [searched, byKey]) {
       expect(kix.key).toBe('egl:KIX5');
       expect(kix.fromPriceHkd).toBe(8999);
-      expect(kix.fallbackPriceHkd).toBe(7999);
+      expect(kix.fallbackPriceHkd).toBe(8999);
     }
   });
 

@@ -84,6 +84,27 @@ const unmatchedPlaces = () => db.query<{ name: string; example_tour_code: string
 
 const logMentions = (...parts: string[]) => logLines.some(line => parts.every(p => line.includes(p)));
 
+it('a good run prints what changed since the last save, in counts only, just before its summary (task 79)', async () => {
+  await run(site(goodTours(5)), NIGHT_1);
+  expect(logLines.at(-2)).toBe('jetour: since the last save, 5 tours new, 0 tours no longer listed, 0 tours with changed prices or dates, 0 tours unchanged');
+  logLines = [];
+  // T2 has another price, T5 is gone, T6 is new.
+  const night2 = site([
+    ['T1', tour('T1')], ['T2', tour('T2', { departures: [{ date: '2026-12-18', priceHkd: 7499 }] })], ['T3', tour('T3')],
+    ['T4', tour('T4')], ['T6', tour('T6')],
+  ]);
+  await run(night2, NIGHT_2);
+  const line = 'jetour: since the last save, 1 tour new, 1 tour no longer listed, 1 tour with changed prices or dates, 3 tours unchanged';
+  expect(logLines.slice(-2)).toEqual([line, 'jetour: ok, 5 tours saved, 5 tour pages, 0 parse failures, 0 unmatched names']);
+  // The public log: the operator id and counts, never a code, a price or an address.
+  expect(line).not.toMatch(/T\d|7499|7999|https?:/);
+});
+
+it('a failed run prints no change line: nothing is saved', async () => {
+  expect(await run(site([...goodTours(4), ['N', 'null'], ['M', 'null']]))).toMatchObject({ ok: false });
+  expect(logLines.some(l => l.includes('since the last save'))).toBe(false);
+});
+
 // The brief's case is "two valid tours and one null page → ok". Under Task 12's rules one
 // failure in three pages (33%) is over MAX_PARSE_FAILURE_RATE, so the ok case uses four valid
 // tours and one null page (exactly 20%), and the brief's exact case is pinned separately below.

@@ -33,7 +33,7 @@ export interface TourCardData {
   stops: Stop[]; start: TourPoint; end: TourPoint;
   fromPriceHkd: number;               // lowest across all upcoming departures
   windowPriceHkd: number;             // lowest across the departures listed below
-  fallbackPriceHkd: number;           // the stored tours.from_price_hkd: the price of a departure whose priceHkd is null
+  fallbackPriceHkd: number;           // the price of a departure whose priceHkd is null, on today (fallbackPrice)
   departures: ScrapedDeparture[];     // upcoming and inside the window (both windows), ascending
   priceChange: PriceChange | null;    // compares fromPriceHkd with the snapshots
   lastUpdated: string;                // operator's last_good_run_at, ISO timestamp
@@ -83,8 +83,29 @@ function inWindow(today: string, dateFrom: string, dateTo: string, travelFrom: s
     and (${travelTo}::date is null or d.date + (t.days - 1) <= ${travelTo}::date)`;
 }
 const IN_WINDOW = inWindow('$1', '$2', '$3', '$13', '$14');
-/** A departure's own price, or the tour's from-price when it has none. */
-const EFFECTIVE_PRICE = `coalesce(d.price_hkd, t.from_price_hkd)`;
+/**
+ * Per tour `t`, as the lateral row `fb`: `fb.price`, the price a departure without a price of its own is shown at on
+ * `today` (a placeholder). The stored tours.from_price_hkd is the lower of the crawl's lowest departure price and the
+ * operator's own "from" price (core normaliseTour), so it is never above a stored departure's price; when it equals the
+ * price of a departure that has passed since (one dated today or before), and no departure still to come has a price
+ * that low, it may be a price that can no longer be booked: the lowest price of a departure still to come takes its
+ * place, so the site's prices follow the date without waiting for the next crawl (task 79). With no priced departure
+ * still to come, the stored price stands: nothing else states a price until the next crawl. Every read that prices a
+ * departure uses this.
+ */
+export function fallbackPrice(today: string): string {
+  return `cross join lateral (
+  select case
+    when min(p.price_hkd) filter (where p.date <= ${today}::date) <= t.from_price_hkd
+     and min(p.price_hkd) filter (where p.date > ${today}::date) > t.from_price_hkd
+    then min(p.price_hkd) filter (where p.date > ${today}::date)
+    else t.from_price_hkd
+  end as price
+  from departures p where p.tour_id = t.id
+) fb`;
+}
+/** A departure's own price, or its tour's fallback price (fallbackPrice) when it has none. */
+const EFFECTIVE_PRICE = `coalesce(d.price_hkd, fb.price)`;
 /** UTC ISO-8601 with milliseconds, the same text Date#toISOString gives, on every driver. */
 export const isoUtc = (col: string) => `to_char(${col} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 
@@ -96,8 +117,10 @@ with eligible as (
          t.days,
          min(${EFFECTIVE_PRICE}) as from_price,
          min(${EFFECTIVE_PRICE}) filter (where ${IN_WINDOW}) as window_price,
-         min(d.date) filter (where ${IN_WINDOW}) as first_date
+         min(d.date) filter (where ${IN_WINDOW}) as first_date,
+         fb.price as fallback_price
   from tours t
+  ${fallbackPrice('$1')}
   join departures d on d.tour_id = t.id and d.date > $1::date
   where t.active
     and ($4::text is null or exists (
@@ -110,7 +133,7 @@ with eligible as (
     and ($8::int is null or t.days <= $8::int)
     and ($11::text[] is null or t.operator_id = any($11::text[]))
     and ($12::text[] is null or t.operator_id || ':' || t.code = any($12::text[]))
-  group by t.id
+  group by t.id, fb.price
   having count(*) filter (where ${IN_WINDOW}) > 0
 ),
 matched as (
@@ -151,7 +174,7 @@ function selectPage(sort: SortKey): string {
   return `${MATCHED_CTE}
 select m.id::text as id, m.key, t.operator_id, t.url, t.title, t.days, t.nights,
        t.start_kind, t.start_label, t.end_kind, t.end_label,
-       m.from_price, m.window_price, t.from_price_hkd as fallback_price, ${isoUtc('o.last_good_run_at')} as last_updated
+       m.from_price, m.window_price, m.fallback_price, ${isoUtc('o.last_good_run_at')} as last_updated
 from matched m
 join tours t on t.id = m.id
 join operators o on o.id = t.operator_id

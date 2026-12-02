@@ -1,5 +1,6 @@
 import type { IsoDate } from '@hktours/core';
 import type { Db } from './db';
+import { fallbackPrice } from './search';
 
 /** How many tours are listed, and from how many operators. */
 export interface ListedCount {
@@ -7,7 +8,7 @@ export interface ListedCount {
   operators: number;
   /**
    * The listed tours' shortest and longest length and their lowest price (each tour's lowest over its upcoming
-   * departures, a departure without its own price at the tour's from-price: what its row shows with no filter).
+   * departures, a departure without its own price at the tour's fallback price: what its row shows with no filter).
    * Given by the database for every line with a tour; absent where none is listed, and in counts made by hand.
    */
   range?: TourRange;
@@ -33,15 +34,16 @@ export interface DestinationCounts {
 /*
  * A tour is listed when it is active and has a departure after today: exactly what searchTours finds with no
  * filters, so a destination's count here is the total its own page shows before any filter. One statement: `listed`
- * is each listed tour once, with its lowest price over its upcoming departures (a departure's own price, or the tour's
- * from-price when it has none: the search's), and grouping sets give the whole list, each country and each region at
- * once. grouping(...) tells the sets apart: 3 for the whole list, 1 for a country, 0 for a region. A tour without
+ * is each listed tour once, with its lowest price over its upcoming departures (a departure's own price, or its tour's
+ * fallback price when it has none: the search's, search.ts fallbackPrice), and grouping sets give the whole list,
+ * each country and each region at once. grouping(...) tells the sets apart: 3 for the whole list, 1 for a country, 0 for a region. A tour without
  * stops has a null country and region, so it counts in the whole list only (its null "country" line is dropped).
  */
 const COUNTS_SQL = `
 with listed as (
-  select t.id, t.operator_id, t.days, min(coalesce(d.price_hkd, t.from_price_hkd)) as price
+  select t.id, t.operator_id, t.days, min(coalesce(d.price_hkd, fb.price)) as price
   from tours t
+  ${fallbackPrice('$1')}
   join departures d on d.tour_id = t.id and d.date > $1::date
   where t.active
   group by t.id

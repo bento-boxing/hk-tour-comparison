@@ -3,7 +3,7 @@ import { addDays, type IsoDate, type NormalisedTour, type OperatorId } from '@hk
 import type { Db } from './db';
 import { createTestDb } from './test-db';
 import {
-  saveOperatorRun, recordFailedRun, previousGoodTourCount, pruneRunLog,
+  saveOperatorRun, recordFailedRun, previousGoodTourCount, pruneRunLog, compareWithSaved,
   RUN_LOG_KEEP_DAYS, WITHDRAWN_TOUR_KEEP_DAYS,
   type GoodRun, type RunStats,
 } from './save-run';
@@ -172,6 +172,39 @@ describe('the tours whose stops changed', () => {
     await saveOperatorRun(db, run('2026-11-12', [tour('A')]));
     await saveOperatorRun(db, run('2026-11-13', []));
     expect(await saveOperatorRun(db, run('2026-11-14', [tour('A')]))).toEqual([]);
+  });
+});
+
+describe('compareWithSaved: the run against what was saved before it (task 79)', () => {
+  it('counts tours new, no longer listed, with changed prices or dates, and unchanged; and writes nothing', async () => {
+    await saveOperatorRun(db, run('2026-11-10', [tour('BACK')]));
+    await saveOperatorRun(db, run('2026-11-12', [ // BACK is withdrawn here
+      tour('SAME'), tour('PRICE'), tour('DATES'), tour('GONE'),
+      tour('PASSED', { departures: [{ date: '2026-11-13', priceHkd: 5000 }, { date: '2026-12-18', priceHkd: 7999 }] }),
+    ]));
+    // Two nights later (no run between): SAME as it was; PASSED lost only the date that has passed since (no change);
+    // PRICE has another price; DATES another date; GONE is missing; NEW was never saved; BACK was withdrawn before.
+    const tonight = [
+      tour('SAME'), tour('PASSED'), tour('PRICE', { departures: [{ date: '2026-12-18', priceHkd: 7499 }] }),
+      tour('DATES', { departures: [{ date: '2026-12-18', priceHkd: 7999 }, { date: '2026-12-25', priceHkd: null }] }),
+      tour('NEW'), tour('BACK'),
+    ];
+    const before = await tours();
+    expect(await compareWithSaved(db, 'jetour', '2026-11-14', tonight)).toEqual({ added: 2, withdrawn: 1, changed: 2, unchanged: 2 });
+    expect(await tours()).toEqual(before);
+  });
+
+  it('only this operator\'s listed tours; with nothing saved before, every tour is new', async () => {
+    expect(await compareWithSaved(db, 'jetour', '2026-11-12', [tour('A'), tour('B')])).toEqual({ added: 2, withdrawn: 0, changed: 0, unchanged: 0 });
+    await saveOperatorRun(db, { ...run('2026-11-12', [tour('A', { operatorId: 'egl' })]), operatorId: 'egl' });
+    expect(await compareWithSaved(db, 'jetour', '2026-11-12', [])).toEqual({ added: 0, withdrawn: 0, changed: 0, unchanged: 0 });
+    expect(await compareWithSaved(db, 'egl', '2026-11-12', [])).toEqual({ added: 0, withdrawn: 1, changed: 0, unchanged: 0 });
+  });
+
+  it('a departure without a price is told apart from one with a price', async () => {
+    await saveOperatorRun(db, run('2026-11-12', [tour('A')]));
+    const unpriced = tour('A', { departures: [{ date: '2026-12-18', priceHkd: null }] });
+    expect(await compareWithSaved(db, 'jetour', '2026-11-12', [unpriced])).toEqual({ added: 0, withdrawn: 0, changed: 1, unchanged: 0 });
   });
 });
 

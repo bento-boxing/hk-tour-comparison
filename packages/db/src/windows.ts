@@ -1,6 +1,7 @@
 import type { IsoDate } from '@hktours/core';
 import type { Db } from './db';
 import type { DestinationCount, ListedCount } from './destinations';
+import { fallbackPrice } from './search';
 
 /** A departure window, both days included: what the search's dateFrom and dateTo filter by. */
 export interface DateWindow { from: IsoDate; to: IsoDate }
@@ -18,9 +19,10 @@ export interface WindowCount extends ListedCount {
 /*
  * For each window, the listed tours (active) with a departure after today inside it, and their operators: exactly
  * what searchTours finds with that departure window and no other filter, so each count is the total that search
- * reports. The lowest price is the lowest of those departures' prices (a departure's own, or its tour's from-price
- * when it has none): the price the search's first row shows, cheapest first. The same per country and per region
- * (any stop in it, as the destination filter matches): the gold band's boxes count what pressing them would list.
+ * reports. The lowest price is the lowest of those departures' prices (a departure's own, or its tour's fallback
+ * price when it has none: search.ts fallbackPrice): the price the search's first row shows, cheapest first. The same
+ * per country and per region (any stop in it, as the destination filter matches): the gold band's boxes count what
+ * pressing them would list.
  *
  * One statement for every window. `hits` is each window's departures inside it, joined to their active tours (the
  * windows come in as two date arrays, numbered by their place, with ordinality); grouping sets then give each window's
@@ -33,10 +35,16 @@ with w as (
   select n::int as n, date_from, date_to
   from unnest($2::date[], $3::date[]) with ordinality as w(date_from, date_to, n)
 ),
+active_tours as (
+  select t.id, t.operator_id, t.days, fb.price as fallback_price
+  from tours t
+  ${fallbackPrice('$1')}
+  where t.active
+),
 hits as (
-  select w.n, t.id, t.operator_id, t.days, min(coalesce(d.price_hkd, t.from_price_hkd)) as price
+  select w.n, t.id, t.operator_id, t.days, min(coalesce(d.price_hkd, t.fallback_price)) as price
   from w
-  left join (departures d join tours t on t.id = d.tour_id and t.active)
+  left join (departures d join active_tours t on t.id = d.tour_id)
     on d.date >= greatest($1::date + 1, w.date_from) and d.date <= w.date_to
   group by w.n, t.id, t.operator_id, t.days
 )

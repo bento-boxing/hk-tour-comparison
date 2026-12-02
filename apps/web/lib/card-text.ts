@@ -76,8 +76,13 @@ export function regionParts(stops: Stop[], places: PlacesIndex, t: T = makeT(DEF
   return { names: names.slice(0, MAX_REGION_NAMES), more: Math.max(0, names.length - MAX_REGION_NAMES) };
 }
 
-/** How old an operator's last good run may be before its rows are marked: 36 hours (a missed night, and some). */
-export const STALE_AFTER_HOURS = 36;
+/**
+ * How old an operator's last good run may be before its rows are marked: 72 hours. The crawl runs every second night
+ * (task 79): scheduled 48 hours apart, it starts up to about 15 hours late and takes up to 3.5 hours (its time limit),
+ * so a run on time ends at most 48 + 15 + 3.5 = 66.5 hours after the one before (never marked), while after one missed
+ * run the next ends at least 96 − 15 − 3.5 = 77.5 hours after the last good one (marked for at least the last 5.5).
+ */
+export const STALE_AFTER_HOURS = 72;
 
 /**
  * The day an operator's data dates from ('11月17日'), when its last good run (`lastUpdated`) is more than

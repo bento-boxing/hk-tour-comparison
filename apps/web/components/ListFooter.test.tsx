@@ -88,7 +88,7 @@ it('on a destination\'s page the sizes keep the destination in the path; on the 
 it('under the list, one line says when the data was last updated: the latest good run of any operator', () => {
   const operators = [{ lastGoodRunAt: '2026-11-11T19:10:00Z' }, { lastGoodRunAt: '2026-11-18T18:30:00Z' }, { lastGoodRunAt: null }];
   const { unmount } = render(<UpdatedNote operators={operators} t={t} />);
-  expect(screen.getByText('資料更新：11月19日 · 各旅行社每晚更新一次 · 價錢及出發日期以旅行社網站為準')).toBeInTheDocument();
+  expect(screen.getByText('資料更新：11月19日 · 各旅行社每兩晚更新一次 · 價錢及出發日期以旅行社網站為準')).toBeInTheDocument();
   unmount();
   const english = render(<UpdatedNote operators={operators} t={makeT('en')} />);
   const note = screen.getByText(/^Data updated 19 Nov · /);

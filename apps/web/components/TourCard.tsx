@@ -26,8 +26,8 @@ import styles from './TourCard.module.css';
 export interface TourCardProps {
   tour: TourRow; operator: OperatorInfo; places: PlacesIndex; today: IsoDate; t: T;
   /**
-   * The server's time of this render (ISO): a row is marked when its operator's data is older than 36 hours
-   * (lib/card-text.ts staleSince). Without it, nothing is marked.
+   * The server's time of this render (ISO): a row is marked when its operator's data is older than 72 hours
+   * (lib/card-text.ts STALE_AFTER_HOURS, staleSince). Without it, nothing is marked.
    */
   now?: string;
   /** When given, the 加入行程 button is shown and calls this with the chosen date. */

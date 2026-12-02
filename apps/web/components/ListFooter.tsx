@@ -53,7 +53,7 @@ export function ListFooter({ state, total, t, hrefFor = searchHref }: {
 
 /**
  * Under the list, one line: when the data was last updated (the latest good run of any operator, as a day), that each
- * operator's data is read once a night, and that the operators' websites take precedence. A row whose operator's data
+ * operator's data is read every second night, and that the operators' websites take precedence. A row whose operator's data
  * is older says so itself (TourCard). Nothing when no operator has had a good run.
  */
 export function UpdatedNote({ operators, t }: { operators: { lastGoodRunAt: string | null }[]; t: T }) {

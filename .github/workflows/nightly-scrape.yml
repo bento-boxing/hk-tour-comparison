@@ -1,14 +1,18 @@
 name: nightly-scrape
 
-# Each night: apply pending migrations, then scrape every approved operator, each in its own job with its own time
-# limit (the matrix below). A job killed by its limit has saved nothing for that operator (saving is one
-# transaction at the end), so last night's data stays. A failed job makes GitHub email the owner.
+# Every second night (owner's decision, 2 December 2026: half the load on the operators' sites): apply pending
+# migrations, then scrape every approved operator, each in its own job with its own time limit (the matrix below). A
+# job killed by its limit has saved nothing for that operator (saving is one transaction at the end), so the last
+# run's data stays. A failed job makes GitHub email the owner. The site never waits for this to drop a departure that
+# has passed: every read decides what is still to come from Hong Kong's date when it reads.
 on:
   schedule:
-    # Scheduled for 12:17 UTC (20:17 Hong Kong), hours early on purpose: GitHub starts this job hours late (on 20 and
-    # 21 November 2026 it started at 04:29 and 03:25 Hong Kong, seven to eight hours late), so it runs in the small
-    # hours. Off the hour: GitHub delays or drops jobs scheduled on it.
-    - cron: '17 12 * * *'
+    # On the odd days of the month (1, 3, 5 … 31, by UTC), so every second night; after a month of 31 days (and after
+    # 29 February) it runs two nights in a row (the 31st and the 1st), which is accepted. Scheduled for 12:17 UTC
+    # (20:17 Hong Kong), hours early on purpose: GitHub starts this job hours late (on 20 and 21 November 2026 it
+    # started at 04:29 and 03:25 Hong Kong, seven to eight hours late), so it runs in the small hours. Off the hour:
+    # GitHub delays or drops jobs scheduled on it.
+    - cron: '17 12 1-31/2 * *'
   workflow_dispatch:
 
 permissions:
@@ -58,7 +62,7 @@ jobs:
     needs: migrate
     runs-on: ubuntu-latest
     # Each operator's limit, in minutes (the matrix below). A crawl keeps its polite pace however long that takes,
-    # and one killed by its limit has saved nothing for its operator that night, so each limit sits well above a
+    # and one killed by its limit has saved nothing for its operator that run, so each limit sits well above a
     # normal run: Big Line's runs took 142 to 164 minutes (November 2026), the others' at most about 90.
     timeout-minutes: ${{ matrix.minutes }}
     strategy:
@@ -101,7 +105,7 @@ jobs:
           CONTACT_EMAIL: ${{ secrets.CONTACT_EMAIL }}
 
   # After the crawl, ask once for each stored page: the home page, the destinations index (/tours) and the
-  # operators index (/operators), in each language, so their stored copies are made again from tonight's data
+  # operators index (/operators), in each language, so their stored copies are made again from this run's data
   # even when nobody visits them for days. A request that finds a stored copy made more than an hour ago is
   # answered with that copy and has it made again in the background. A copy made less than an hour ago (a visit
   # or a deployment during the last hour made it) is served as it is and not made again: the first request after

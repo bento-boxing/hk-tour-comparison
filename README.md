@@ -3,7 +3,7 @@
 A website (<https://ganbintuen.com>) that gathers package-tour listings from Hong Kong tour operators into one place.
 
 - **For travellers:** filter and compare tours, and chain tours one after another with a chosen break in between.
-- **How it works:** a small scraper collects the listings once a night. The website only reads from the database and never contacts the operators.
+- **How it works:** a small scraper collects the listings every second night. The website only reads from the database and never contacts the operators.
 - **Not affiliated with any tour operator.**
 - **Facts only:** operator, tour code, link, title, length, the cities visited, start and end point, departure dates and prices. Everything else is a link to the operator's own page.
 - **Never stored:** itinerary text and photos.
@@ -19,11 +19,11 @@ A website (<https://ganbintuen.com>) that gathers package-tour listings from Hon
 - 只顯示事實資料：旅行社名稱、天數、途經城市、集合及解散地點、出發日期及團費。
 - 每個旅行團均連結到旅行社網站上的該團頁面。
 - 不會儲存或顯示行程描述、圖片或宣傳文字，亦不會使用旅行社的標誌。
-- 資料每晚更新一次。如某旅行社當晚的資料未能更新，其旅行團會保留之前的資料，並註明最後更新的日期。價錢及出發日期以旅行社網站為準，報名前請先在旅行社網站確認。
+- 資料每兩晚更新一次。如某旅行社某次的資料未能更新，其旅行團會保留之前的資料，並註明最後更新的日期。價錢及出發日期以旅行社網站為準，報名前請先在旅行社網站確認。
 
 **程式如何讀取資料**
 
-- 程式每晚運行一次，並以 `tour-comparison-bot` 表明身分，同時附上本網站的網址和聯絡電郵。
+- 程式每兩晚運行一次，並以 `tour-comparison-bot` 表明身分，同時附上本網站的網址和聯絡電郵。
 - 讀取任何網頁前，先讀取該網站的 `robots.txt`，並遵守當中的限制；如因錯誤而未能取得 `robots.txt`，程式不會讀取該網站。沒有 `robots.txt` 檔案的網站則視作沒有限制。
 - 對每個網站每次只發出一個請求，每個請求之間最少相隔三秒。
 - 不會登入，不會繞過任何防止自動讀取的措施；如網站多次拒絕，程式當晚即停止讀取該網站。
@@ -56,7 +56,7 @@ The code is in [`packages/scraper/src/polite-fetch.ts`](packages/scraper/src/pol
 
 **Who it says it is**
 
-- Every request carries the User-Agent `tour-comparison-bot/0.1 (+<site>; <contact>)`, which names the site and an address to write to. The site and contact are the settings `SITE_URL` and `CONTACT_EMAIL` (see [Environment variables](#environment-variables)). For the live site's nightly run it reads `tour-comparison-bot/0.1 (+https://ganbintuen.com; hello@ganbintuen.com)`.
+- Every request carries the User-Agent `tour-comparison-bot/0.1 (+<site>; <contact>)`, which names the site and an address to write to. The site and contact are the settings `SITE_URL` and `CONTACT_EMAIL` (see [Environment variables](#environment-variables)). For the live site's scheduled run it reads `tour-comparison-bot/0.1 (+https://ganbintuen.com; hello@ganbintuen.com)`.
 - `robots.txt` rules are matched on its first word, `tour-comparison-bot`.
 - Until 2026-11-19 it was `tour-comparison-bot/0.1` alone. The site and contact were added that day, once the site had its own address, so that a site's owner can see who is asking and how to reach us.
 - **2026-11-20:** the site and contact moved out of the code into those two settings, with no default. The repository is public, and a copy run without changes must not crawl operators' sites in this site's name. Without the settings the scraper does not run.
@@ -70,7 +70,7 @@ The code is in [`packages/scraper/src/polite-fetch.ts`](packages/scraper/src/pol
 
 - One request at a time to each site.
 - At least 3 seconds after each response before the next request, or longer if `robots.txt` sets a `Crawl-delay`. A site asking for more than 30 seconds is not crawled.
-- It runs once a night.
+- It runs every second night (on the odd days of the month: `.github/workflows/nightly-scrape.yml`).
 
 **Retries**
 
@@ -107,7 +107,7 @@ The code is in [`packages/scraper/src/polite-fetch.ts`](packages/scraper/src/pol
 
 The code is in [`packages/db/src/save-run.ts`](packages/db/src/save-run.ts).
 
-- **Each night's successful save of an operator** replaces each of its tours' stops and departures, and keeps 8 nights of price history.
+- **Each successful save of an operator** replaces each of its tours' stops and departures, and keeps 8 days of price history.
 - **A tour missing from that save** is marked withdrawn and no longer shown.
   - If it is still missing more than 30 days after the night it went missing, it is deleted with its stops, departures and price history.
   - A tour that comes back before then keeps its row and history.
@@ -136,14 +136,14 @@ A dry run fetches real pages from the operator's site (politely, as above) but w
 pnpm scrape --operator jetour --dry-run --limit 5
 ```
 
-- `--operator` is one of `jetour`, `texpert`, `egl`, `bigline`, `charming`, `yummy`, `sunflower` or `taste`. The nightly run scrapes all eight (`taste` since its measured practice crawl of 2026-11-20, [`docs/operators/taste.md`](docs/operators/taste.md)).
+- `--operator` is one of `jetour`, `texpert`, `egl`, `bigline`, `charming`, `yummy`, `sunflower` or `taste`. The scheduled run, every second night, scrapes each of them (`taste` since its measured practice crawl of 2026-11-20, [`docs/operators/taste.md`](docs/operators/taste.md)) except a paused one: `charming`, whose site refused the crawl (see the workflow's matrix).
 - `--limit N` is allowed only with `--dry-run`.
 - Every run, dry or real, needs `SITE_URL` and `CONTACT_EMAIL`. Without them it stops before making any request.
 - A real run (`pnpm scrape --operator <id>`) needs `DATABASE_URL`, and uses `DATABASE_CA_CERT` when it is set.
 
 ### What the public logs show
 
-The nightly run's logs on GitHub Actions (the migrate job and each scrape job) are public, so they are kept free of the operators' wording as far as a fixed rule can do it. The code is in [`packages/scraper/src/public-log.ts`](packages/scraper/src/public-log.ts) and [`packages/db/src/public-error.ts`](packages/db/src/public-error.ts).
+The scheduled run's logs on GitHub Actions (the migrate job and each scrape job) are public, so they are kept free of the operators' wording as far as a fixed rule can do it. The code is in [`packages/scraper/src/public-log.ts`](packages/scraper/src/public-log.ts) and [`packages/db/src/public-error.ts`](packages/db/src/public-error.ts).
 
 - **A line about one tour page** names it by its tour code, with place names from the places list, and counts.
 - **Before the code is known** (a page not fetched, or one its parser rejects), the line gives the page's address with the risky pieces hidden:
@@ -151,6 +151,7 @@ The nightly run's logs on GitHub Actions (the migrate job and each scrape job) a
   - A reference follows: `https://www.charming-online.com/?tour=* (ref 1a2b3c4d)`.
 - **An error message from code the project does not control** (a parser, a network error, a database error) is shown as `* (ref …)` when it is not plain ASCII or holds a double quote, a `%` or an address.
 - **For a database error,** the fields that cannot hold row data (its code, table, column, constraint) are printed, never the row itself.
+- **What a good run changed** since the save before it is one line of counts and the operator id, nothing else, printed just before the run's summary: `egl: since the last save, 3 tours new, 1 tour no longer listed, 12 tours with changed prices or dates, 480 tours unchanged`. Only departures after the run's date are compared, so a date that has simply passed is no change (`compareWithSaved`, [`packages/db/src/save-run.ts`](packages/db/src/save-run.ts)).
 - **Sunflower's listing labels** for the entries it leaves out are printed as a count only.
 - **A Taste Travel date** whose status is not one of the three known is logged with its status by the error-message rule (`* (ref …)` unless plain ASCII). Dates in a malformed format are logged as a count with the tour code.
 
@@ -220,9 +221,9 @@ The certificate in `.env.local`:
   - **For search engines:** each page names its own address as canonical and the other two as its language versions (hreflang). `/sitemap.xml` lists the fixed pages and every destination, operator and season page that has tours, in all three languages. A destination without tours (or an area region such as 華東, or a country's only region) still has a page, marked `noindex`. On the pages rendered per request, when the tours cannot be read the page shows a short message and is marked `noindex`; the sitemap then answers 500 (the stored pages, below, keep their last good copy instead).
   - **Stored pages:** the home page without filters (`/`, `/zh-hans`, `/en`) and the destinations and operators indexes (`/tours`, `/operators`, in each language) are made at build time and stored, then made again at most once an hour, the stored copy being served meanwhile (`revalidate` in their route files). A copy is never made without its data: when the database cannot be read, or answers with no tours (or no operator with tours), the last good copy stays in use; a page that could not be made at all answers 500 with an error page in its language and a "try again" button (`error.tsx`; it needs JavaScript).
   - **The home page with filters:** an address of the home page that carries a filter, the sort or the page (`/?dmin=5`: any name in `SEARCH_QUERY_NAMES`, `lib/search-params.ts`) is answered by a per-request copy of the same page at an internal address (`/q`, `/zh-hans/q`, `/en/q`), through routing rules in `next.config.ts` (`lib/search-rewrites.ts`); the address bar keeps `/?dmin=5`. Other names (`?utm_source=…`) get the stored copy. The internal addresses are never linked, are disallowed in `robots.txt`, and a visit straight to one is redirected to the page's own address. A filter added to `parseSearchParams` must have its name in that list (a test checks it), or it would be served the stored, unfiltered page.
-  - **Freshness:** the other pages are rendered per request, but each database result is reused for up to an hour (`lib/cached-reads.ts`). A result shown is at most an hour old, so after the nightly scrape a page may show the previous results for up to an hour; a stored page, up to about two hours, or longer when nobody has visited it for a while (its first visitor then gets the old copy while the new one is made).
+  - **Freshness:** the other pages are rendered per request, but each database result is reused for up to an hour (`lib/cached-reads.ts`). A result shown is at most an hour old, so after a scrape a page may show the previous results for up to an hour; a stored page, up to about two hours, or longer when nobody has visited it for a while (its first visitor then gets the old copy while the new one is made). Whether a departure is still to come is decided at each read from Hong Kong's date, never by when the scrape ran: a tour leaving today is gone from every page, count, price and the sitemap from today on, with no scrape in between (each result's key holds the day, so none outlives it). A stored copy made before midnight is the exception, until it is an hour old and for the first visit after that: in it the rows hide the dates that have passed by the browser's clock (`lib/browser-today.ts`).
   - **Per deployment:** when Vercel gives the functions its system environment variables (the project setting "Enable access to System Environment Variables"), the results are kept per commit and environment (production, preview). A new commit's deployment starts with an empty cache, while a redeploy of the same commit reuses its results. Without them, every deployment shares the results; the one-hour limit still holds.
-- **`.github/workflows/`:** `ci.yml` (tests, typecheck, build) and `nightly-scrape.yml` (the nightly run).
+- **`.github/workflows/`:** `ci.yml` (tests, typecheck, build) and `nightly-scrape.yml` (the scheduled run, every second night).
 
 ## Licence
 

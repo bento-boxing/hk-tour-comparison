@@ -3,8 +3,8 @@ import {
   type IsoDate, type NormalisedTour, type OperatorId, type PlacesIndex, type ScrapedTour, type Stop,
 } from '@hktours/core';
 import {
-  previousGoodTourCount, recordFailedRun, saveOperatorRun,
-  type Db, type RunStats, type UnmatchedName,
+  compareWithSaved, previousGoodTourCount, recordFailedRun, saveOperatorRun,
+  type Db, type RunStats, type SaveChanges, type UnmatchedName,
 } from '@hktours/db';
 import { checkRun } from './check-run';
 import { PUBLIC_LOG, type LogView } from './public-log';
@@ -38,6 +38,20 @@ function summaryLine(
     count(pagesFetched, 'tour page', 'tour pages'),
     count(parseFailures, 'parse failure', 'parse failures'),
     count(unmatched, 'unmatched name', 'unmatched names'),
+  ].join(', ');
+}
+
+/**
+ * A good run's changes against what was saved before it (task 79), e.g. `jetour: since the last save, 3 tours new,
+ * 1 tour no longer listed, 12 tours with changed prices or dates, 480 tours unchanged`. Counts and the operator id only:
+ * the log is public, so never a code, a name, a price or an address.
+ */
+function changesLine(operatorId: OperatorId, changes: SaveChanges): string {
+  return [
+    `${operatorId}: since the last save, ${count(changes.added, 'tour new', 'tours new')}`,
+    count(changes.withdrawn, 'tour no longer listed', 'tours no longer listed'),
+    count(changes.changed, 'tour with changed prices or dates', 'tours with changed prices or dates'),
+    count(changes.unchanged, 'tour unchanged', 'tours unchanged'),
   ].join(', ');
 }
 
@@ -88,8 +102,8 @@ function scrapePage(scraper: OperatorScraper, html: string, url: string, view: L
 }
 
 /**
- * One operator's nightly run: discover → fetch → parse → normalise → check → save.
- * A run that fails the checks is recorded but saves nothing, so last night's data stays.
+ * One operator's run (every second night): discover → fetch → parse → normalise → check → save.
+ * A run that fails the checks is recorded but saves nothing, so the data saved before stays.
  */
 export async function runOperator(scraper: OperatorScraper, deps: RunDeps): Promise<RunOutcome> {
   const { db, fetcher, index, today, now, log, logView: view = PUBLIC_LOG } = deps;
@@ -199,7 +213,10 @@ export async function runOperator(scraper: OperatorScraper, deps: RunDeps): Prom
 
   const reasons: string[] = check.reasons;
   if (check.ok) {
-    const changed = await saveOperatorRun(db, { operatorId, runDate: today, tours: [...tours.values()], unmatched: unmatchedNames, stats });
+    const saving = [...tours.values()];
+    // Read before the save replaces them; printed after its other lines, just before the summary.
+    const changes = await compareWithSaved(db, operatorId, today, saving);
+    const changed = await saveOperatorRun(db, { operatorId, runDate: today, tours: saving, unmatched: unmatchedNames, stats });
     // Routes read from a title are checked by eye (owner request 2026-11-14): only the new and changed ones are listed.
     for (const { code, previous } of changed) {
       if (!fromFallback.has(code)) continue;
@@ -208,6 +225,7 @@ export async function runOperator(scraper: OperatorScraper, deps: RunDeps): Prom
         ? `${operatorId}: new title route ${code}: ${route}`
         : `${operatorId}: changed title route ${code}: ${route} (was ${routeText(previous, index)})`);
     }
+    log(changesLine(operatorId, changes));
   } else {
     await recordFailedRun(db, { operatorId, runDate: today, stats, reasons });
   }

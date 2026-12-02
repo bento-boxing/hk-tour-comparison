@@ -163,9 +163,9 @@ it('the region label names a country once when its region has the same name', ()
 describe('an operator whose data is old', () => {
   it(`staleSince: the day of its last good run, once that is more than ${STALE_AFTER_HOURS} hours before now`, () => {
     const run = '2026-11-11T19:10:00Z'; // 03:10 on 12 Nov in Hong Kong
-    expect(STALE_AFTER_HOURS).toBe(36);
-    expect(staleSince(run, '2026-11-13T07:10:00Z', tZh)).toBeNull(); // exactly 36 hours
-    expect(staleSince(run, '2026-11-13T07:11:00Z', tZh)).toBe('11月12日');
+    expect(STALE_AFTER_HOURS).toBe(72);
+    expect(staleSince(run, '2026-11-14T19:10:00Z', tZh)).toBeNull(); // exactly 72 hours
+    expect(staleSince(run, '2026-11-14T19:11:00Z', tZh)).toBe('11月12日');
     expect(staleSince(run, '2026-11-20T00:00:00Z', tEn)).toBe('12 Nov');
     expect(staleSince('garbage', '2026-11-20T00:00:00Z', tZh)).toBeNull();
     expect(staleSince(run, 'garbage', tZh)).toBeNull();

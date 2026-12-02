@@ -123,8 +123,8 @@ it.each([
 });
 
 it('passes the render\'s time to the rows, which mark an operator\'s old data', () => {
-  render(<Results {...props} now="2026-11-14T00:00:00Z" />);
-  // Both operators last ran on 11 Nov (19:10 UTC, 12 Nov in Hong Kong): more than 36 hours before.
+  render(<Results {...props} now="2026-11-15T00:00:00Z" />);
+  // Both operators last ran on 11 Nov (19:10 UTC, 12 Nov in Hong Kong): more than 72 hours before.
   expect(screen.getAllByText('資料為 11月12日')).toHaveLength(6); // two rows, each with the tag in its three places (one shown per layout)
 });
 

@@ -239,7 +239,7 @@ describe('what a row shows, column by column', () => {
 
   it('on a phone the notes are one small line each under the dates, in this order: start and end, old data, price change, rest', () => {
     const first = render(<TourCard
-      {...props} now="2026-11-13T07:11:00Z" footNote="休息 1 天後出發"
+      {...props} now="2026-11-14T19:11:00Z" footNote="休息 1 天後出發"
       tour={{ ...tour, start: { kind: 'other', label: '澳門' }, end: { kind: 'other', label: '珠海' } }}
     />);
     const notes = first.container.querySelector(`.${styles.notes}`)!;
@@ -668,8 +668,8 @@ describe('the dates: three by two, the same on every row', () => {
 
 describe('an operator whose data is old', () => {
   // The operator's last good run: 19:10 UTC on 11 Nov (03:10 on 12 Nov in Hong Kong).
-  it('more than 36 hours later, a tag 資料為 and that day: beside the operator in two columns, under the price in the seven, a note on a phone; it describes the link', () => {
-    render(<TourCard {...props} now="2026-11-13T07:11:00Z" />);
+  it('more than 72 hours later, a tag 資料為 and that day: beside the operator in two columns, under the price in the seven, a note on a phone; it describes the link', () => {
+    render(<TourCard {...props} now="2026-11-14T19:11:00Z" />);
     const [inTag, onPhone, inPrice] = screen.getAllByText('資料為 11月12日');
     expect(onPhone).toHaveClass(styles.staleLine);
     expect(onPhone.closest('[role="cell"]')).toBe(cells()[4]);
@@ -705,8 +705,8 @@ describe('an operator whose data is old', () => {
     expect(21 * lh('.price:lang(en)') + 2 * 12 * lh('.delta:lang(en)') + (3 + 12 * lh('.staleInPrice:lang(en)') + 2)).toBeLessThanOrEqual(enContent);
   });
 
-  it('within 36 hours, or without the render\'s time, or with an unreadable time: nothing', () => {
-    const { unmount } = render(<TourCard {...props} now="2026-11-13T07:09:00Z" />);
+  it('within 72 hours, or without the render\'s time, or with an unreadable time: nothing', () => {
+    const { unmount } = render(<TourCard {...props} now="2026-11-14T19:09:00Z" />);
     expect(screen.queryByText(/資料為/)).toBeNull();
     unmount();
     const second = render(<TourCard {...props} />);
@@ -717,10 +717,10 @@ describe('an operator whose data is old', () => {
   });
 
   it('in the other languages', () => {
-    const { unmount } = render(<TourCard {...props} t={makeT('en')} now="2026-11-14T00:00:00Z" />);
+    const { unmount } = render(<TourCard {...props} t={makeT('en')} now="2026-11-15T00:00:00Z" />);
     expect(screen.getAllByText('Data from 12 Nov')).toHaveLength(3);
     unmount();
-    render(<TourCard {...props} t={makeT('zh-Hans')} now="2026-11-14T00:00:00Z" />);
+    render(<TourCard {...props} t={makeT('zh-Hans')} now="2026-11-15T00:00:00Z" />);
     expect(screen.getAllByText('数据为 11月12日')).toHaveLength(3);
   });
 });

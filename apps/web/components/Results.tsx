@@ -13,7 +13,7 @@ export interface ResultsProps {
   /** Every match before paging. */
   total: number;
   operators: OperatorInfo[]; places: PlacesIndex; today: IsoDate; t: T;
-  /** The server's time of this render (ISO): rows whose operator's data is older than 36 hours are marked. */
+  /** The server's time of this render (ISO): rows whose operator's data is older than 72 hours are marked (staleSince). */
   now?: string;
   /** When given, every row has the 加入行程 button and calls this with the chosen date. */
   onAdd?: (tour: TourRow, departure: IsoDate) => void;

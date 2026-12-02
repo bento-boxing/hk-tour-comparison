@@ -830,12 +830,34 @@ describe('SCRAPERS', () => {
     expect(9 * 60).toBeLessThan((minutes - 2) * 60);
   });
 
-  it('the nightly schedule is on, once a day at 12:17 UTC (early on purpose: GitHub starts it hours late), off the hour', async () => {
+  it('the schedule is on, every second night (the odd days of the month) at 12:17 UTC (early on purpose: GitHub starts it hours late), off the hour', async () => {
     const workflow = await readFile(new URL('../../../.github/workflows/nightly-scrape.yml', import.meta.url), 'utf8');
     expect(workflow).toMatch(/^ {2}schedule:\s*$/m);
     const crons = [...workflow.matchAll(/^\s*-\s*cron:\s*'([^']*)'/gm)].map(match => match[1]);
-    expect(crons).toEqual(['17 12 * * *']);
+    expect(crons).toEqual(['17 12 1-31/2 * *']);
     expect(workflow).not.toMatch(/^\s*#\s*-\s*cron:/m);
+  });
+
+  it('every second night: the days the schedule names are the odd days, at most two days apart (task 79)', async () => {
+    // The day-of-month field ('1-31/2'), read as cron reads it: from 1 to 31 in steps of 2.
+    const [cron] = [...(await nightlyWorkflow()).matchAll(/^\s*-\s*cron:\s*'([^']*)'/gm)].map(match => match[1]);
+    const [, , dayField] = cron.split(' ');
+    const [range, step] = dayField.split('/');
+    const [first, last] = range.split('-').map(Number);
+    const days = Array.from({ length: last - first + 1 }, (_, i) => first + i).filter(day => (day - first) % Number(step) === 0);
+    expect(days).toEqual([1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31]);
+    // Through a whole year (2027, and 2028 with its 29 February): never more than two days between runs; one day
+    // (two nights in a row) only across the end of a month of 31 days or 29 February.
+    for (const year of [2027, 2028]) {
+      const runs: Date[] = [];
+      for (let d = new Date(Date.UTC(year, 0, 1)); d.getUTCFullYear() === year; d = new Date(d.getTime() + 86_400_000)) {
+        if (days.includes(d.getUTCDate())) runs.push(d);
+      }
+      for (let i = 1; i < runs.length; i++) {
+        const gap = (runs[i].getTime() - runs[i - 1].getTime()) / 86_400_000;
+        expect(gap === 2 || (gap === 1 && runs[i].getUTCDate() === 1 && [29, 31].includes(runs[i - 1].getUTCDate()))).toBe(true);
+      }
+    }
   });
 });
 

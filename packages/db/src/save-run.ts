@@ -94,6 +94,51 @@ function sameStops(a: Stop[], b: Stop[]): boolean {
     stop.countryId === b[i].countryId && stop.regionId === b[i].regionId && stop.cityId === b[i].cityId);
 }
 
+/**
+ * How one operator's tours in a run compare with what is saved before it (task 79: for judging the crawl's rhythm).
+ * Counts only. `added + changed + unchanged` is the number of tours in the run.
+ */
+export interface SaveChanges {
+  /** In the run, and not listed before it: never saved, or withdrawn. */
+  added: number;
+  /** Listed before the run, and not in it: the save marks them withdrawn. */
+  withdrawn: number;
+  /** Listed before and in the run, with other departure dates, or another price on one of them, after the run date. */
+  changed: number;
+  /** Listed before and in the run, with the same departure dates and prices after the run date. */
+  unchanged: number;
+}
+
+/**
+ * Compares a run's tours with the operator's tours saved before it (read before saveOperatorRun writes them; one
+ * query, and nothing is written). Only departures after `runDate` are compared on either side: one that has passed
+ * since the last save is no change. A tour's stored from-price, title, route and the rest are not compared.
+ */
+export async function compareWithSaved(db: Db, operatorId: OperatorId, runDate: IsoDate, tours: NormalisedTour[]): Promise<SaveChanges> {
+  const rows = await db.query<{ code: string; departures: string[] }>(
+    `select t.code,
+            coalesce(array_agg(d.date::text || '=' || coalesce(d.price_hkd::text, '')) filter (where d.date > $2::date), '{}') as departures
+     from tours t
+     left join departures d on d.tour_id = t.id
+     where t.operator_id = $1 and t.active
+     group by t.id, t.code`,
+    [operatorId, runDate],
+  );
+  const listed = new Map(rows.map(r => [r.code, [...r.departures].sort().join(' ')]));
+  const changes: SaveChanges = { added: 0, withdrawn: 0, changed: 0, unchanged: 0 };
+  const inRun = new Set<string>();
+  for (const tour of tours) {
+    inRun.add(tour.code);
+    const before = listed.get(tour.code);
+    if (before === undefined) { changes.added++; continue; }
+    const now = tour.departures.filter(d => d.date > runDate).map(d => `${d.date}=${d.priceHkd ?? ''}`).sort().join(' ');
+    if (now === before) changes.unchanged++;
+    else changes.changed++;
+  }
+  for (const code of listed.keys()) if (!inRun.has(code)) changes.withdrawn++;
+  return changes;
+}
+
 /** Records a run that will not be saved. Inserts its scrape_runs row and changes or deletes nothing else. */
 export async function recordFailedRun(db: Db, run: FailedRun): Promise<void> {
   await insertScrapeRun(db, run.operatorId, run.runDate, run.stats, { ok: false, toursSaved: 0, reasons: run.reasons });

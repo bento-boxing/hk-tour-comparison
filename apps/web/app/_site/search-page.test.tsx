@@ -409,12 +409,12 @@ it('when the tours cannot be read, the page is marked noindex, so an outage is n
 
 it('under the pager, when the data was last updated; rows carry the render\'s time for their old-data warning', async () => {
   mocks.requestDb.mockResolvedValue(fakeDb);
-  const ranAt = '2026-11-08T18:30:00Z'; // 02:30 on 9 Nov in Hong Kong: older than 36 hours on 12 Nov (the clock)
+  const ranAt = '2026-11-08T18:30:00Z'; // 02:30 on 9 Nov in Hong Kong: older than 72 hours on 12 Nov (the clock)
   mocks.loadSearchPage.mockResolvedValue({
     ...data, operators: [{ ...data.operators[0], lastGoodRunAt: ranAt }], tours: [{ ...tour, lastUpdated: ranAt }],
   });
   await renderPage({ dest: 'japan-kansai', sort: 'days' });
-  const note = screen.getByText('資料更新：11月9日 · 各旅行社每晚更新一次 · 價錢及出發日期以旅行社網站為準');
+  const note = screen.getByText('資料更新：11月9日 · 各旅行社每兩晚更新一次 · 價錢及出發日期以旅行社網站為準');
   expect(screen.getByRole('link', { name: '下一頁' }).compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(within(oneRow()).getAllByText('資料為 11月9日')).toHaveLength(3); // in each of its places (one shown per layout)
 });
