@@ -7,7 +7,7 @@ const zhHans = {
   'site.description': '汇集多家香港旅行社的旅行团，可按出发日期、天数、目的地和价格筛选。报名请前往旅行社自己的网站。',
   'site.alternateName': '跟边团',
   'home.title': '香港旅行团比较｜比较 {operators} 家旅行社的旅行团｜{site}',
-  'home.description': '香港旅行团比较和比价：目前列出 {operators} 家旅行社的 {tours} 个旅行团，可按目的地、出发日期、天数和价格筛选。网站由个人制作，报名请前往旅行社自己的网站。',
+  'home.description': '香港旅行团比较和比价：目前列出 {operators} 家旅行社的 {tours} 个旅行团，可按目的地、出发日期、天数和价格筛选。报名请前往旅行社自己的网站。',
   'share.line': '香港旅行团比较',
   'share.imageAlt': '跟邊團：香港旅行团比较',
   'lang.label': '语言',

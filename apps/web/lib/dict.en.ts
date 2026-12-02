@@ -7,7 +7,7 @@ const en = {
   'site.description': "Group tours from several Hong Kong tour operators in one place. Filter by departure date, length, destination and price, then book on the operator's own website.",
   'site.alternateName': 'Gan Bin Tuen',
   'home.title': 'Hong Kong group tour comparison | {operators} [operators:tour operator|tour operators] | {site}',
-  'home.description': "Hong Kong group tour comparison: {tours} [tours:tour|tours] from {operators} [operators:operator|operators], by destination, date, length and price. A personal site: book on the operator's own website.",
+  'home.description': "Hong Kong group tour comparison: {tours} [tours:tour|tours] from {operators} [operators:operator|operators], by destination, date, length and price. Book on the operator's own website.",
   'share.line': 'Hong Kong group tour comparison',
   'share.imageAlt': '跟邊團：Hong Kong group tour comparison',
   'lang.label': 'Language',

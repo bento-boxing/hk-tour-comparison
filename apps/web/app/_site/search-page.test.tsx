@@ -306,9 +306,9 @@ const languages = {
 };
 
 it.each([
-  ['zh-Hant', 'https://example.invalid', '香港旅行團比較｜比較 3 間旅行社的旅行團｜跟邊團', '香港旅行團比較及格價：現時列出 3 間旅行社的 40 個旅行團，可按目的地、出發日期、天數及價錢篩選。網站由個人製作，報名請到旅行社自己的網站。', 'zh_HK'],
-  ['zh-Hans', 'https://example.invalid/zh-hans', '香港旅行团比较｜比较 3 家旅行社的旅行团｜跟邊團', '香港旅行团比较和比价：目前列出 3 家旅行社的 40 个旅行团，可按目的地、出发日期、天数和价格筛选。网站由个人制作，报名请前往旅行社自己的网站。', 'zh_CN'],
-  ['en', 'https://example.invalid/en', 'Hong Kong group tour comparison | 3 tour operators | 跟邊團', "Hong Kong group tour comparison: 40 tours from 3 operators, by destination, date, length and price. A personal site: book on the operator's own website.", 'en_GB'],
+  ['zh-Hant', 'https://example.invalid', '香港旅行團比較｜比較 3 間旅行社的旅行團｜跟邊團', '香港旅行團比較及格價：現時列出 3 間旅行社的 40 個旅行團，可按目的地、出發日期、天數及價錢篩選。報名請到旅行社自己的網站。', 'zh_HK'],
+  ['zh-Hans', 'https://example.invalid/zh-hans', '香港旅行团比较｜比较 3 家旅行社的旅行团｜跟邊團', '香港旅行团比较和比价：目前列出 3 家旅行社的 40 个旅行团，可按目的地、出发日期、天数和价格筛选。报名请前往旅行社自己的网站。', 'zh_CN'],
+  ['en', 'https://example.invalid/en', 'Hong Kong group tour comparison | 3 tour operators | 跟邊團', "Hong Kong group tour comparison: 40 tours from 3 operators, by destination, date, length and price. Book on the operator's own website.", 'en_GB'],
 ] as const)('in %s: titled and described with the counts (operators and tours listed now), canonical: its own language\'s address without the query string, the three languages and x-default, Open Graph in that language', async (locale, canonical, title, description, ogLocale) => {
   mocks.requestDb.mockResolvedValue(fakeDb);
   mocks.loadSearchPage.mockResolvedValue(homeData);
@@ -338,9 +338,9 @@ it('with one operator or one tour, the English title and description say so in t
 
 
 it.each([
-  ['zh-Hant', ['香港旅行團比較', '間旅行社的旅行團'], ['旅行團比較', '格價', '旅行社自己的網站', '個人']],
-  ['zh-Hans', ['香港旅行团比较', '家旅行社的旅行团'], ['旅行团比较', '比价', '旅行社自己的网站', '个人']],
-  ['en', ['Hong Kong group tour comparison', 'tour operator'], ['Hong Kong group tour comparison', 'by destination, date, length and price', "book on the operator's own website", 'personal site']],
+  ['zh-Hant', ['香港旅行團比較', '間旅行社的旅行團'], ['旅行團比較', '格價', '旅行社自己的網站']],
+  ['zh-Hans', ['香港旅行团比较', '家旅行社的旅行团'], ['旅行团比较', '比价', '旅行社自己的网站']],
+  ['en', ['Hong Kong group tour comparison', 'tour operator'], ['Hong Kong group tour comparison', 'by destination, date, length and price', "Book on the operator's own website"]],
 ] as const)('in %s the home title leads with the searched words, ends with the site name and fits a results line; the description has the words and the counts', (locale, titleWords, descriptionWords) => {
   const t = makeT(locale);
   for (const [operators, tours] of [[1, 1], [8, 2122], [99, 99999]]) {

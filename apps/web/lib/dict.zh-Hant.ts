@@ -11,7 +11,7 @@ const zh = {
   // {tours} tours listed now (with thousands commas); {site} is site.name. The title: the searched words first, the
   // site name last, within about 30 full-width characters (pinned by a test).
   'home.title': '香港旅行團比較｜比較 {operators} 間旅行社的旅行團｜{site}',
-  'home.description': '香港旅行團比較及格價：現時列出 {operators} 間旅行社的 {tours} 個旅行團，可按目的地、出發日期、天數及價錢篩選。網站由個人製作，報名請到旅行社自己的網站。',
+  'home.description': '香港旅行團比較及格價：現時列出 {operators} 間旅行社的 {tours} 個旅行團，可按目的地、出發日期、天數及價錢篩選。報名請到旅行社自己的網站。',
   // The sharing image (public/share/, made by scripts/make-share-images.mjs from this line): its line under the name,
   // and its description for screen readers (og:image:alt).
   'share.line': '香港旅行團比較',
