@@ -116,6 +116,45 @@ it('the trip is numbered steps: each tour, the real rest between two, then the d
     .toHaveAttribute('href', `${HERE.replace('&ex=japan', '')}&pick=1&ex=japan`);
 });
 
+it.each([
+  ['zh-Hant', '杜拜 → 沙迦 → 阿布扎比', '全部 3 站', '杜拜、沙迦、阿布扎比'],
+  ['zh-Hans', '迪拜 → 沙迦 → 阿布扎比', '全部 3 站', '迪拜、沙迦、阿布扎比'],
+  ['en', 'Dubai → Sharjah → Abu Dhabi', 'All 3 stops', 'Dubai, Sharjah, Abu Dhabi'],
+] as const)('in %s a route that returns to a place shows each place once: the steps, the strip, the list, the names (task 80)', async (locale, route, all, named) => {
+  const uae = (city: string) => ({ countryId: 'uae', regionId: 'uae-uae', cityId: `uae-uae-${city}` });
+  const stops = ['dubai', 'sharjah', 'dubai', 'abu-dhabi', 'dubai'].map(uae);
+  const roundTrip = { ...A, stops };
+  const listed = { ...B, stops };
+  const chain: ChainState = { legs: [{ tourKey: A.key, departure: '2026-12-18' }], gap: { min: 1, max: 3 } };
+  const legs = resolveChain(chain, new Map([[A.key, roundTrip]]), today).legs;
+  const data = (pick: boolean): ChainPageData => ({
+    address: { chain, search, ...(pick ? { pick: true } : {}) }, legs, droppedCount: 0,
+    departWindow: { from: '2026-12-24', to: '2026-12-26' }, next: { tours: [listed], total: 1 },
+    full: false, operators, filterOperators: operators, bare: false, requested: chain,
+  });
+  const repeated = /杜拜 → 沙迦 → 杜拜|迪拜 → 沙迦 → 迪拜|Dubai → Sharjah → Dubai|杜拜、沙迦、杜拜|迪拜、沙迦、迪拜|Dubai, Sharjah, Dubai/;
+
+  // The trip: the phone's step (with 全部 N 站, N the places shown) and the wide strip.
+  const trip = await renderPage(data(false), locale);
+  expect(within(steps()[0]).getByText(route)).toBeInTheDocument();
+  expect(within(steps()[0]).getByText(all)).toBeInTheDocument();
+  expect(within(steps()[0]).getByRole('link', { name: new RegExp(named) })).toBeInTheDocument();
+  expect(within(document.querySelector<HTMLElement>('[data-leg]')!).getByText(route)).toBeInTheDocument();
+  // The list of tours that can come next is on this view too, from 1024px.
+  expect(within(screen.getAllByRole('row')[1]).getByRole('heading')).toHaveTextContent(route);
+  expect(trip.container.textContent).not.toMatch(repeated);
+  for (const el of trip.container.querySelectorAll('[aria-label]')) expect(el.getAttribute('aria-label')).not.toMatch(repeated);
+  trip.unmount();
+
+  // The choosing screen: the list's rows (TourCard) too.
+  const pick = await renderPage(data(true), locale);
+  expect(within(screen.getAllByRole('row')[1]).getByRole('heading')).toHaveTextContent(route);
+  expect(pick.container.textContent).not.toMatch(repeated);
+  for (const el of pick.container.querySelectorAll('[aria-label]')) expect(el.getAttribute('aria-label')).not.toMatch(repeated);
+  // What is stored is unchanged: the leg still has all five stops, from 杜拜 back to 杜拜.
+  expect(legs[0].tour.stops).toEqual(stops);
+});
+
 it('a × on the first and on the last tour only, named by the tour; one × for a single tour', async () => {
   const { unmount } = await renderPage(pageFor(THREE));
   const removes = screen.getAllByRole('button', { name: /^移除「/ });

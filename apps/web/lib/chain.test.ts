@@ -150,6 +150,32 @@ it('nextWindow follows the last leg and the gap', () => {
   expect(nextWindow([], { min: 1, max: 3 })).toBeNull();
 });
 
+it('a tour whose route returns to its first city is chained as before: its stored route, ends, window and totals are untouched (task 80)', () => {
+  // 杜拜 → 沙迦 → 杜拜 → 阿布扎比 → 杜拜 is shown 杜拜 → 沙迦 → 阿布扎比 (routeNames), but the trip builder reads the
+  // tour as stored: which tours can follow it depends on its dates and length, and on nothing in the route shown.
+  const uae = (city: string) => ({ countryId: 'uae', regionId: 'uae-uae', cityId: `uae-uae-${city}` });
+  const stored = ['dubai', 'sharjah', 'dubai', 'abu-dhabi', 'dubai'].map(uae);
+  const roundTrip = { ...A, stops: stored, start: { kind: 'other', label: '杜拜' }, end: { kind: 'other', label: '杜拜' } } as const;
+  const shownOnly = { ...roundTrip, stops: ['dubai', 'sharjah', 'abu-dhabi'].map(uae) };
+  const chained = (tour: TourCardData) => {
+    const { legs, droppedCount } = resolveChain(st(['egl:KIX5', '2026-12-18'], ['texpert:SEL5', '2026-12-24']),
+      new Map([tour, B].map(x => [x.key, x])), today);
+    return { legs, droppedCount, totals: chainTotals(legs), window: nextWindow(legs, { min: 1, max: 3 }) };
+  };
+  const withStored = chained(roundTrip);
+  expect(withStored.droppedCount).toBe(0);
+  expect(withStored.legs[0].tour.stops).toBe(stored);
+  expect(withStored.legs[0].tour.stops).toHaveLength(5);
+  expect(withStored.legs[0].tour.stops.at(0)).toEqual(withStored.legs[0].tour.stops.at(-1));
+  expect(withStored.legs[0].tour).toMatchObject({ start: { kind: 'other', label: '杜拜' }, end: { kind: 'other', label: '杜拜' } });
+  expect(withStored.legs.map(l => [l.endDate, l.gapBefore])).toEqual([['2026-12-22', null], ['2026-12-28', 1]]);
+  expect(withStored.window).toEqual({ from: '2026-12-30', to: '2027-01-01' });
+  // Every outcome but the route itself is the one a tour stored with each place once would give.
+  const withoutRoute = (r: ReturnType<typeof chained>) =>
+    ({ ...r, legs: r.legs.map(({ tour, ...leg }) => ({ ...leg, tour: { ...tour, stops: [] } })) });
+  expect(withoutRoute(withStored)).toEqual(withoutRoute(chained(shownOnly)));
+});
+
 it('chainTotals and nextWindow never throw on hand-made legs: they stop at the first invalid one', () => {
   const [good] = resolveChain(st(['egl:KIX5', '2026-12-18']), tours, today).legs;
   const broken: ResolvedLeg[] = [

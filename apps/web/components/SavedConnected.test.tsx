@@ -41,8 +41,11 @@ const row = (key: string, operatorId: 'egl' | 'jetour'): TourRow => ({
 });
 const A = row('egl:KIX5', 'egl');
 const B = row('jetour:THB', 'jetour');
+/** A tour whose stored route returns to Dubai twice (task 80). */
+const uae = (city: string) => ({ countryId: 'uae', regionId: 'uae-uae', cityId: `uae-uae-${city}` });
+const DUBAI: TourRow = { ...row('egl:DXB5', 'egl'), stops: ['dubai', 'sharjah', 'dubai', 'abu-dhabi', 'dubai'].map(uae) };
 /** The tours the stand-in server lists now; anything else asked for is no longer listed. */
-const LISTED = new Map([A, B].map(tour => [tour.key, tour]));
+const LISTED = new Map([A, B, DUBAI].map(tour => [tour.key, tour]));
 
 /** Stores this browser's list, oldest first (so the page shows the last first), each with a label. */
 const store = (keys: string[], labels: Record<string, string> = {}) => window.localStorage.setItem(SAVED_KEY,
@@ -83,6 +86,17 @@ describe('the visitor\'s own list', () => {
     expect(screen.getByRole('link', { name: /^東瀛遊：/ })).toHaveAttribute('href', 'https://example.test/egl/KIX5');
     expect(screen.queryByRole('status')).toBeNull(); // no note: it is the visitor's own list
     expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['zh-Hant', '杜拜 → 沙迦 → 阿布扎比', '收藏「東瀛遊：杜拜、沙迦、阿布扎比，5天4夜」'],
+    ['zh-Hans', '迪拜 → 沙迦 → 阿布扎比', '收藏「東瀛遊：迪拜、沙迦、阿布扎比，5天4晚」'],
+    ['en', 'Dubai → Sharjah → Abu Dhabi', 'Save EGL Tours: Dubai, Sharjah, Abu Dhabi, 5 days, 4 nights'],
+  ] as const)('in %s a saved tour whose route returns to a place shows each place once, its 已收藏 named so too', (locale, route, name) => {
+    store(['egl:DXB5']);
+    render(<Page initial={savedHref(['egl:DXB5'])} locale={locale} />);
+    expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent(route);
+    expect(screen.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('removing one (its 已收藏) takes its row away at once, keeps the address in step, and moves focus to the next row', async () => {

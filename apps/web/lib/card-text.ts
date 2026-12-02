@@ -1,5 +1,5 @@
 import {
-  daysBetween, isIsoDate, tourRegions,
+  daysBetween, eachPlaceOnce, isIsoDate, tourRegions,
   type IsoDate, type PlacesIndex, type PriceChange, type ScrapedDeparture, type Stop, type TourPoint,
 } from '@hktours/core';
 import { WEEKDAY_KEYS, formatHkDay, formatPrice, monthName } from './format';
@@ -9,12 +9,15 @@ import { placeName, retiredRegion } from './place-names';
 // The text pieces of a tour card. Pure: no React, no clock, no local-timezone Date arithmetic.
 
 /**
- * One name per stop, in the visitor's language: the city's, or the region's when the stop has no city.
- * An unknown city falls back to its region, a retired region (retiredRegion) to the name it had; a stop whose
+ * The route a visitor reads: one name per place, each place once where it is first visited (eachPlaceOnce: task 80,
+ * so `杜拜 → 沙迦 → 杜拜` reads `杜拜 → 沙迦`), in the visitor's language: the city's, or the region's when the stop has
+ * no city. An unknown city falls back to its region, a retired region (retiredRegion) to the name it had; a stop whose
  * region is unknown otherwise is left out, never shown as an id. When no stop is left, the first known country.
+ * Every route shown is this list (cards and rows, 全部 N 站 and its N, the trip page, the saved page, the names read
+ * out), so its length is the number of places shown.
  */
 export function routeNames(stops: Stop[], places: PlacesIndex, locale: Locale = DEFAULT_LOCALE): string[] {
-  const names = stops.flatMap(s => {
+  const names = eachPlaceOnce(stops).flatMap(s => {
     const place = (s.cityId === null ? undefined : places.city(s.cityId)) ?? places.region(s.regionId);
     if (place) return [placeName(place, locale)];
     const retired = retiredRegion(s.regionId);

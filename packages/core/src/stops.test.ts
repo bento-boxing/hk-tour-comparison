@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { extractDayLineStops, extractFallbackStops, extractStops, places, buildPlacesIndex } from './index';
-import type { PlacesIndex, StopsResult } from './index';
+import { eachPlaceOnce, extractDayLineStops, extractFallbackStops, extractStops, places, buildPlacesIndex } from './index';
+import type { PlacesIndex, Stop, StopsResult } from './index';
 
 /** Maps stops to city nameZh, or region nameZh when cityId is null. */
 function names(r: StopsResult, index: PlacesIndex = places): string[] {
@@ -916,5 +916,57 @@ describe('extractDayLineStops (a route read from day lines, owner decision 2026-
     const r = extractDayLineStops(headings, 5, places);
     expect({ stops: r.stops, unmatched: r.unmatched }).toEqual(extractStops(headings, places));
     expect(r.dropped).toEqual([]);
+  });
+});
+
+describe('eachPlaceOnce: the route as shown, each place once where it is first visited (task 80)', () => {
+  const city = (id: string): Stop => {
+    const found = places.city(id)!;
+    return { countryId: places.region(found.regionId)!.countryId, regionId: found.regionId, cityId: id };
+  };
+  const region = (id: string): Stop => ({ countryId: places.region(id)!.countryId, regionId: id, cityId: null });
+  const shown = (stops: Stop[]) =>
+    eachPlaceOnce(stops).map(s => (s.cityId !== null ? places.city(s.cityId)!.nameZh : places.region(s.regionId)!.nameZh));
+  const dubai = city('uae-uae-dubai');
+  const sharjah = city('uae-uae-sharjah');
+  const abuDhabi = city('uae-uae-abu-dhabi');
+
+  it('杜拜 → 沙迦 → 杜拜 → 阿布扎比 → 杜拜 is 杜拜 → 沙迦 → 阿布扎比 (the owner\'s report)', () => {
+    expect(shown([dubai, sharjah, dubai, abuDhabi, dubai])).toEqual(['杜拜', '沙迦', '阿布扎比']);
+  });
+
+  it('a long route that keeps coming back keeps each place once, in the order first visited', () => {
+    const [istanbul, kusadasi, troy, pamukkale, ephesus, cappadocia, konya] = [
+      'turkey-turkey-istanbul', 'turkey-turkey-kusadasi', 'turkey-turkey-troy', 'turkey-turkey-pamukkale',
+      'turkey-turkey-ephesus', 'turkey-turkey-cappadocia', 'turkey-turkey-konya',
+    ].map(city);
+    expect(shown([dubai, istanbul, dubai, istanbul, kusadasi, troy, kusadasi, pamukkale, kusadasi, ephesus, pamukkale,
+      cappadocia, pamukkale, konya, cappadocia, istanbul, dubai]))
+      .toEqual(['杜拜', '伊斯坦堡', '古薩達斯', '特洛依', '棉花堡', '以弗所', '卡帕多奇亞', '康雅']);
+  });
+
+  it('a route of one place, however often it is named, is that one place; no stop gives none', () => {
+    expect(shown([dubai, dubai, dubai])).toEqual(['杜拜']);
+    expect(shown([dubai])).toEqual(['杜拜']);
+    expect(eachPlaceOnce([])).toEqual([]);
+  });
+
+  it('the same place: the same city; two region-only stops in one region; never a region-only stop and a city', () => {
+    const hokkaido = region('japan-hokkaido');
+    const sapporo = city('japan-hokkaido-sapporo');
+    expect(shown([hokkaido, sapporo, hokkaido, sapporo])).toEqual(['北海道', '札幌']);
+    expect(shown([sapporo, hokkaido])).toEqual(['札幌', '北海道']);
+    expect(shown([region('japan-kansai'), city('japan-kansai-osaka'), region('japan-kansai')])).toEqual(['關西', '大阪']);
+    // Two cities of one region are two places.
+    expect(shown([city('japan-kansai-osaka'), city('japan-kansai-kyoto'), city('japan-kansai-osaka')])).toEqual(['大阪', '京都']);
+  });
+
+  it('keeps the first stop of each place as it is, and leaves the route it is given unchanged', () => {
+    const route = [dubai, sharjah, dubai, abuDhabi, dubai];
+    const copy = route.map(stop => ({ ...stop }));
+    const once = eachPlaceOnce(route);
+    expect(once[0]).toBe(route[0]);
+    expect(once).toEqual([dubai, sharjah, abuDhabi]);
+    expect(route).toEqual(copy);
   });
 });

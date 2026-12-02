@@ -311,12 +311,14 @@ describe('the region: the country, then its regions (or the countries), at most 
 });
 
 describe('the route', () => {
-  const eleven = ['osaka', 'kyoto', 'nara', 'kobe', 'osaka', 'kyoto', 'nara', 'kobe', 'osaka', 'kyoto', 'nara'];
+  // Eleven places (a place is shown once however often the route returns to it: see 'each place once' below).
+  const eleven = ['osaka', 'kyoto', 'nara', 'kobe', 'himeji', 'shirahama', 'wakayama', 'ise', 'toba', 'otsu', 'hikone'];
+  const elevenNames = ['大阪', '京都', '奈良', '神戶', '姬路', '白濱', '和歌山', '伊勢', '鳥羽', '大津', '彥根'];
 
   it('from 1024px every stop, never cut, wrapping onto as many lines as it needs', () => {
     render(<TourCard {...props} tour={{ ...tour, stops: eleven.map(c => kansai(`japan-kansai-${c}`)) }} />);
-    expect(screen.getByRole('heading')).toHaveTextContent('大阪 → 京都 → 奈良 → 神戶 → 大阪 → 京都 → 奈良 → 神戶 → 大阪 → 京都 → 奈良');
-    expect(cardLink()).toHaveAccessibleName(/大阪、京都、奈良、神戶、大阪、京都、奈良、神戶、大阪、京都、奈良/);
+    expect(screen.getByRole('heading')).toHaveTextContent(elevenNames.join(' → '));
+    expect(cardLink()).toHaveAccessibleName(new RegExp(elevenNames.join('、')));
     // Nothing on the route or its cell can hide a stop from 1024px.
     for (const selector of ['.route', '.routeCell', '.stop']) {
       for (const media of [BASE, TABLET, WIDE]) {
@@ -365,6 +367,40 @@ describe('the route', () => {
     expect(container.querySelector('details')).toBeNull();
   });
 
+  describe('each place once, where it is first visited (task 80)', () => {
+    const uae = (city: string): Stop => ({ countryId: 'uae', regionId: 'uae-uae', cityId: `uae-uae-${city}` });
+    const roundTrip: TourRow = { ...tour, stops: ['dubai', 'sharjah', 'dubai', 'abu-dhabi', 'dubai'].map(uae) };
+
+    it.each([
+      ['zh-Hant', '杜拜 → 沙迦 → 阿布扎比', '全部 3 站', '東瀛遊：杜拜、沙迦、阿布扎比，5天4夜', '阿聯酋'],
+      ['zh-Hans', '迪拜 → 沙迦 → 阿布扎比', '全部 3 站', '東瀛遊：迪拜、沙迦、阿布扎比，5天4晚', '阿联酋'],
+      ['en', 'Dubai → Sharjah → Abu Dhabi', 'All 3 stops', 'EGL Tours: Dubai, Sharjah, Abu Dhabi, 5 days, 4 nights', 'United Arab Emirates'],
+    ] as const)('in %s: the route, 全部 N 站 and its N, and the names read out name each place once', (locale, route, all, name, region) => {
+      render(<TourCard {...props} tour={roundTrip} t={makeT(locale)} onAdd={vi.fn()} />);
+      expect(screen.getByRole('heading')).toHaveTextContent(route);
+      expect(screen.getByRole('heading').querySelectorAll(`.${styles.stop}`)).toHaveLength(3);
+      expect(screen.getByText(all)).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: new RegExp(`^${name}`) })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: new RegExp(name) })).toBeInTheDocument();
+      // The region column is as before: the country once.
+      expect(cells()[2]).toHaveTextContent(region);
+    });
+
+    it('a route that is one place however often it is named shows that place alone, with no 全部 N 站; the start note stays', () => {
+      const { container } = render(<TourCard {...props} tour={{ ...roundTrip, stops: ['dubai', 'dubai'].map(uae) }} />);
+      expect(screen.getByRole('heading')).toHaveTextContent(/^杜拜$/);
+      expect(container.querySelector('details')).toBeNull();
+    });
+
+    it('the start note comes from the tour\'s own start and end, not the route shown, so it is as before', () => {
+      const dubai = { kind: 'other', label: '杜拜' } as const;
+      render(<TourCard {...props} tour={{ ...roundTrip, start: dubai, end: dubai }} />);
+      expect(cells()[2]).toHaveTextContent(/杜拜出發$/);
+      render(<TourCard {...props} tour={{ ...roundTrip, start: dubai, end: { kind: 'other', label: '阿布扎比' } }} />);
+      expect(within(screen.getAllByRole('row')[1]).getAllByRole('cell')[2]).toHaveTextContent(/杜拜出發 · 阿布扎比解散$/);
+    });
+  });
+
   it('once the page\'s scripts run, a route that is not cut has no 全部 N 站 (out of the tab order and the page\'s text), measured again on a resize', () => {
     let observed: (() => void) | undefined;
     vi.stubGlobal('ResizeObserver', class { constructor(cb: () => void) { observed = cb; } observe() {} disconnect() {} });
@@ -390,7 +426,7 @@ describe('the route', () => {
     render(<TourCard {...props} tour={{ ...tour, stops: eleven.map(c => kansai(`japan-kansai-${c}`)) }} />);
     const heading = screen.getByRole('heading');
     const stops = [...heading.querySelectorAll(`.${styles.stop}`)];
-    expect(stops.map(s => s.textContent)).toEqual(eleven.map((_, i) => ['大阪', '京都', '奈良', '神戶'][i % 4]));
+    expect(stops.map(s => s.textContent)).toEqual(elevenNames);
     // Name, arrow, name, …: the arrow with a plain space on each side (where the line may break), nothing else.
     expect([...heading.children].map(el => (el.classList.contains(styles.stop) ? 'stop' : el.textContent))).toEqual(
       eleven.flatMap((_, i) => (i === 0 ? ['stop'] : [' → ', 'stop'])),

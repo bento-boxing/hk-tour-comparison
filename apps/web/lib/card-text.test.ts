@@ -29,6 +29,20 @@ it('routeNames uses the city name, or the region name for a region-only stop', (
     .toEqual(['北海道', '札幌']);
 });
 
+it('routeNames names each place once, where it is first visited, in every language (task 80)', () => {
+  const uae = (name: string) => city('uae-uae', `uae-uae-${name}`);
+  const stops = ['dubai', 'sharjah', 'dubai', 'abu-dhabi', 'dubai'].map(uae);
+  expect(routeNames(stops, places)).toEqual(['杜拜', '沙迦', '阿布扎比']);
+  expect(routeNames(stops, places, 'zh-Hans')).toEqual(['迪拜', '沙迦', '阿布扎比']);
+  expect(routeNames(stops, places, 'en')).toEqual(['Dubai', 'Sharjah', 'Abu Dhabi']);
+  // One place, however often: that place alone. A region-only stop is not one of its cities (北海道 → 札幌 stays).
+  expect(routeNames([uae('dubai'), uae('dubai'), uae('dubai')], places)).toEqual(['杜拜']);
+  expect(routeNames([city('japan-hokkaido', null), city('japan-hokkaido', 'japan-hokkaido-sapporo'), city('japan-hokkaido', null)], places))
+    .toEqual(['北海道', '札幌']);
+  // The region column already names each region once; it is as before.
+  expect(regionParts(stops, places)).toEqual({ names: ['阿聯酋'], more: 0 });
+});
+
 it('routeNames falls back to the region name for an unknown city, and leaves out a stop whose region is unknown (never an id)', () => {
   expect(routeNames([city('japan-kansai', 'japan-kansai-nowhere'), city('japan-nowhere', null)], places)).toEqual(['關西']);
   // Nothing nameable left: the country, so the card's route line is never empty while the country is known.

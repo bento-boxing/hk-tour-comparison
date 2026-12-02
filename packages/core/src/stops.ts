@@ -215,6 +215,21 @@ function withoutRepeats(stops: Stop[]): Stop[] {
 }
 
 /**
+ * The route as a visitor reads it (owner decision 2026-12-02, task 80): each place once, where it is first visited,
+ * in route order, so `杜拜 → 沙迦 → 杜拜 → 阿布扎比 → 杜拜` is `杜拜 → 沙迦 → 阿布扎比`. The same place is what
+ * withoutRepeats joins when side by side (sameStop): two city stops with the same city; two region-only stops (cityId
+ * null) in the same region. A region-only stop and a city stop are never the same place, even in that region
+ * (`北海道 → 札幌` stays). For display only (apps/web routeNames): the stored route keeps every stop in order, and
+ * search, filters, counts by place, the region column and the trip builder read it or the tour's start and end, never
+ * this. A route of one place, however often it is named, is that one place.
+ */
+export function eachPlaceOnce(stops: readonly Stop[]): Stop[] {
+  const route: Stop[] = [];
+  for (const stop of stops) if (!route.some(seen => sameStop(seen, stop))) route.push(stop);
+  return route;
+}
+
+/**
  * The route without each region-only stop (cityId null) whose region also has a city stop anywhere in the route,
  * before or after it, and without the consecutive repeats that leaves (see ScrapedTour.dropRegionWithListedCity).
  */
