@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { places, type IsoDate } from '@hktours/core';
 import type { OperatorInfo } from '@hktours/db/read';
@@ -97,30 +97,40 @@ export function SharedRows({ tours, operators, today, now }: { tours: TourRow[];
  * disclosure: without JavaScript it works the same (CSS shows the rest while it is open); with it, the choice comes
  * back on returning to the page with Back (lib/open-routes, this tab only).
  * A cell never wraps: each is one line, and the grid has fewer columns where its cells' widths (estimated by the
- * server, `--dates-cell`) do not fit; should a cell still not fit (a wider font), the grid here drops to one column.
+ * server, `--dates-cell`) do not fit. Should a cell still not fit (a font wider than the estimate's), the grid here
+ * first tightens its cells (data-compact: narrower sides and gap, a smaller weekday), and only if that is not enough
+ * drops to one column; a wider window later starts again from the full cells.
  */
 export function DepartureGrid({ tourKey, count, children, more }: { tourKey: string; count: number; children: ReactNode; more: ReactNode }) {
   const disclosure = useRouteDisclosure(`dates:${tourKey}`);
   const gridRef = useRef<HTMLDivElement>(null);
-  const [narrowBelow, setNarrowBelow] = useState<number | null>(null);
+  // 0: as drawn; 1: tightened; 2: one column. `at`: the grid's width when it first had to give way.
+  const [fit, setFit] = useState<{ level: 0 | 1 | 2; at: number }>({ level: 0, at: 0 });
+  const [measure, setMeasure] = useState(0);
   useEffect(() => {
     const grid = gridRef.current;
     if (!grid || typeof ResizeObserver === 'undefined') return;
-    const check = () => {
-      const width = grid.clientWidth;
-      setNarrowBelow(at => {
-        if (at !== null) return width > at ? null : at;
-        const cells = [...grid.querySelectorAll<HTMLElement>('[data-cell]')].filter(c => c.getClientRects().length > 0);
-        return cells.some(c => c.scrollWidth > c.clientWidth + 1) ? width : null;
-      });
-    };
-    const observer = new ResizeObserver(check);
+    const observer = new ResizeObserver(() => setMeasure(n => n + 1));
     observer.observe(grid);
     return () => observer.disconnect();
   }, []);
+  useLayoutEffect(() => {
+    const grid = gridRef.current;
+    if (!grid || measure === 0) return;
+    const width = grid.clientWidth;
+    if (fit.level > 0 && width > fit.at) { setFit({ level: 0, at: 0 }); return; }
+    const cells = [...grid.querySelectorAll<HTMLElement>('[data-cell]')].filter(c => c.getClientRects().length > 0);
+    const over = cells.some(c => c.scrollWidth > c.clientWidth + 1);
+    if (over && fit.level < 2) setFit({ level: fit.level === 0 ? 1 : 2, at: fit.level === 0 ? width : fit.at });
+  }, [measure, fit]);
   return (
     <div className={styles.datesBlock} data-count={count}>
-      <div ref={gridRef} className={styles.dates} data-one-column={narrowBelow !== null ? '' : undefined}>{children}</div>
+      <div
+        ref={gridRef} className={styles.dates}
+        data-compact={fit.level >= 1 ? '' : undefined} data-one-column={fit.level === 2 ? '' : undefined}
+      >
+        {children}
+      </div>
       {more !== null && (
         <details ref={disclosure.ref} onToggle={disclosure.onToggle} className={styles.more} data-wide={count > 12 ? '' : undefined}>
           {more}

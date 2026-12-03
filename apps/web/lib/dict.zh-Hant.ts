@@ -22,8 +22,7 @@ const zh = {
   'notice.cantonese': '旅行團一般以粵語進行，詳情請向旅行社查詢。', // shown only in the other languages
   'nav.search': '搜尋旅行團',
   'nav.chain': '連續行程',
-  'nav.saved': '已收藏', // the header's link to the saved tours, their number after it
-  'nav.savedCount': '({n})',
+  'nav.saved': '已收藏', // the header's link to the saved tours; their number is a badge, read out with tabs.count
   // The bottom bar on phones (under 1024px): its accessible name, its first tab (the other two are nav.chain and
   // nav.saved), and the number on a tab's badge as read out (the badge itself shows the bare number).
   'tabs.label': '主要頁面',
@@ -432,8 +431,9 @@ const zh = {
   'shared.datesCount': '{n} 個', // … when no date has a price of its own
   'shared.datesMore': '顯示全部 {n} 個出發日期 ▾',
   'shared.datesLess': '只顯示頭 {k} 個 ▴',
-  'shared.fromNote': '「起」：旅行社未列出該日的價錢，顯示的是這個團的最低價。',
-  'shared.dataDate': '資料日期 {date}，以旅行社網站為準。',
+  'shared.fromNote': '「起」＝該日未列價錢，顯示此團最低價', // under a shared tour's dates, while a date marked 起 is in sight
+  'shared.dataShort': '資料日期 {date} · 並非{operator}官方網站', // the last line under a shared tour's dates (one line at 360px)
+  'shared.notOfficialShort': '並非{operator}官方網站', // … when the data's date cannot be read
   'shared.similar': '類似的旅行團',
   'shared.similarKey': '{place} · {min} 至 {max} 天 · 由平至貴',
   'shared.similarNone': '暫時沒有類似的旅行團。',

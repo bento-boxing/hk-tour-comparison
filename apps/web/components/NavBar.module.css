@@ -3,7 +3,7 @@
 /*
  * Task 82: after a save with the header scrolled out of view (the wide layout's header holds 已收藏), the header comes
  * down over the top of the window while the note after saving is up (NavBar useRevealOnSave sets its top under the
- * language notice); its slot keeps its height in the page, so nothing moves. 已收藏 stays gold meanwhile.
+ * language notice); its slot keeps its height in the page, so nothing moves.
  */
 .slot { display: block; }
 .bar[data-revealed] {
@@ -11,7 +11,8 @@
   animation: reveal 0.25s ease-out;
 }
 .bar[data-leaving] { animation: conceal 0.2s ease-in forwards; }
-.bar[data-revealed] [data-saved-link] { color: var(--header-accent); }
+/* 已收藏 is gold while the note after saving is up (useRevealOnSave sets data-note), whether or not the header came down. */
+.bar[data-note] [data-saved-link] { color: var(--header-accent); }
 @keyframes reveal { from { transform: translateY(-100%); } to { transform: none; } }
 @keyframes conceal { from { transform: none; } to { transform: translateY(-100%); } }
 .inner {
@@ -34,29 +35,39 @@
 /* The current page: bold with the gold underline (a non-colour cue too: the weight). */
 .current, .current:hover { font-weight: 700; border-bottom-color: var(--header-accent); }
 /*
- * 已收藏 (N): the link is laid out as wide as '已收藏 (100)' (savedRoom, hidden, stacked with the text), so nothing moves
- * when the number appears or changes; the visible text (savedText) carries the hover and current-page underline, so
- * the line is only as long as what it underlines. The link's own underline is never drawn.
+ * 已收藏 and its badge (task 82b: the bottom bar's, TabBar.module.css .badge): the word (savedText) carries the hover
+ * and current-page underline, so the line is only as long as the word; the badge sits over its top right corner, out
+ * of the layout, and the link keeps room after the word for the widest badge ('100'), so nothing moves when it appears
+ * or changes. The link's own underline is never drawn.
  */
 .savedLink, .savedLink:hover, .savedLink.current, .savedLink.current:hover { border-bottom-color: transparent; }
-.savedStack { display: inline-grid; align-self: stretch; }
-.savedText, .savedRoom { grid-area: 1 / 1; display: flex; align-items: center; white-space: nowrap; }
-.savedText { justify-self: start; border-bottom: 3px solid transparent; margin-bottom: -3px; }
-.savedRoom { visibility: hidden; }
+.savedLink { padding-right: 26px; }
+.savedText { position: relative; display: flex; align-items: center; white-space: nowrap; border-bottom: 3px solid transparent; margin-bottom: -3px; }
 .savedLink:hover .savedText { border-bottom-color: var(--header-text); }
 .savedLink.current .savedText { border-bottom-color: var(--header-accent); }
-.count { display: inline-block; font-variant-numeric: tabular-nums; transform-origin: left center; }
 /*
- * Task 82: after a save the word turns gold for a moment and the number pulses three times over 1.5s, to 2.5, 2.2 and
- * 1.8 times its size (the owner's approved pulse), growing rightwards so it never covers the word; NavBar keys both by
- * the count of saves. Nothing slides or pulses with reduced motion.
+ * The bottom bar's badge: gold, the number in ink, 18px tall, just after the word's top right corner (its centre 4px
+ * above the word's top: at its pulse's largest it fits well inside the 60px header).
  */
-.flash { animation: flash 1.6s ease-out; }
-.pop { animation: pulse 1.5s ease-in-out; }
-@keyframes flash { 0%, 75% { color: var(--header-accent); } 100% { color: inherit; } }
-@keyframes pulse { 0% { transform: scale(1); } 14% { transform: scale(2.5); } 31% { transform: scale(1); } 48% { transform: scale(2.2); } 66% { transform: scale(1); } 83% { transform: scale(1.8); } 100% { transform: scale(1); } }
+.badge {
+  position: absolute; top: -5px; left: 100%; transform-origin: left center;
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  background: var(--header-accent); color: var(--on-gold);
+  font-size: 11px; font-weight: 900; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums;
+}
+/*
+ * Task 82: after a save the badge pulses twice over 1.05s, to 1.5 and then 1.3 times its size (the owner's
+ * approved pulse), growing rightwards from its left edge into the room after the word, so the word stays readable;
+ * above everything near it (a transform: nothing moves). Not with reduced motion.
+ */
+.pop { z-index: 1; animation: pulse 1.05s ease-in-out; }
+@keyframes pulse { 0% { transform: scale(1); } 20% { transform: scale(1.5); } 46% { transform: scale(1); } 70% { transform: scale(1.3); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) {
-  .flash, .pop, .bar[data-revealed], .bar[data-leaving] { animation: none; }
+  .pop, .bar[data-revealed], .bar[data-leaving] { animation: none; }
+}
+.visuallyHidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap; border: 0;
 }
 /* Task 82: a page that names its tab (TabBar MarkTab) has that link current from the server's HTML on. */
 :global(body:has([data-mark-tab='search'])) .current:not([data-page='search']) { font-weight: 400; border-bottom-color: transparent; }

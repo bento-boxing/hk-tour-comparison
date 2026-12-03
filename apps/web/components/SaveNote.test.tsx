@@ -145,16 +145,18 @@ it('on the phone layout the device\'s share menu, where there is one', async () 
   }
 });
 
-it('the bottom bar\'s 已收藏 flashes gold and its number pulses with each save; the header\'s number pulses', async () => {
+it('the bottom bar\'s 已收藏 flashes gold and its number pulses with each save; the header\'s badge pulses and its word is gold while the note is up', async () => {
   render(<><Two /><TabBar t={t} /><NavBar t={t} /></>);
   const tab = document.querySelector('[data-saved-tab]')!;
   expect(tab.querySelector('[class*="flash"]')).toBeNull();
   await user.click(saveA());
   expect(tab.querySelectorAll('[class*="flash"]')).toHaveLength(2); // the icon and the name
   expect(tab.querySelector('[class*="pop"]')).toHaveTextContent('1');
-  const header = document.querySelector('[data-saved-link]')!;
-  expect(header).toHaveClass(/flash/);
-  expect(header.querySelector('[class*="pop"]')).toHaveTextContent('(1)');
+  const word = document.querySelector('[data-saved-link]')!;
+  expect(word.closest('nav')).toHaveAttribute('data-note');
+  expect(word.closest('a')!.querySelector('[class*="pop"]')).toHaveTextContent(/^1$/);
+  act(() => { vi.advanceTimersByTime(NOTE_MS + 100); });
+  expect(word.closest('nav')).not.toHaveAttribute('data-note');
 });
 
 it('the wide layout, its header scrolled away: the same header comes down over the page while the note is up, its slot keeping its place', async () => {
@@ -201,5 +203,5 @@ it('nothing moves with reduced motion: no slide, nudge, flash or pulse', () => {
   const read = (file: string) => readFileSync(join(__dirname, file), 'utf8').replace(/\s+/g, ' ');
   expect(read('SaveNote.module.css')).toContain('@media (prefers-reduced-motion: reduce) { .note, .note .arrow { animation: none; } }');
   expect(read('TabBar.module.css')).toContain('@media (prefers-reduced-motion: reduce) { .flash, .pop { animation: none; } }');
-  expect(read('NavBar.module.css')).toContain('@media (prefers-reduced-motion: reduce) { .flash, .pop, .bar[data-revealed], .bar[data-leaving] { animation: none; } }');
+  expect(read('NavBar.module.css')).toContain('@media (prefers-reduced-motion: reduce) { .pop, .bar[data-revealed], .bar[data-leaving] { animation: none; } }');
 });

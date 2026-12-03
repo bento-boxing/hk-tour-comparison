@@ -163,7 +163,7 @@ function TourPage({ tour, operator, operators, single, today, now, t }: {
         </div>
       </section>
 
-      <section className={styles.section} aria-labelledby="shared-dates">
+      <section className={`${styles.section} ${styles.datesSection}`} aria-labelledby="shared-dates">
         <div className={styles.sectionHead}>
           <h2 id="shared-dates" className={styles.sectionTitle}>{t('shared.dates')}</h2>
           <span className={styles.key}>{t(cheapest === null ? 'shared.datesCount' : 'shared.datesKey', { n: cells.length })}</span>
@@ -184,6 +184,7 @@ function TourPage({ tour, operator, operators, single, today, now, t }: {
               <li
                 key={c.date} data-cell="" className={styles.cell}
                 data-later={i >= DATES_WIDE ? 'wide' : i >= DATES_PHONE ? 'phone' : undefined}
+                data-unpriced={c.from ? '' : undefined}
               >
                 <span className={styles.day}>{c.day} <span className={styles.weekday}>{c.weekday}</span></span>
                 {' '}
@@ -194,9 +195,13 @@ function TourPage({ tour, operator, operators, single, today, now, t }: {
             ))}
           </ul>
         </DepartureGrid>
-        {unpriced && <p className={styles.small}>{t('shared.fromNote')}</p>}
+        {/*
+          Task 82b: at most two short lines. What 起 means, only while a date marked so is in sight (CSS: shown or opened);
+          then the data's date and that this is not the operator's site (the operator pages keep their longer sentence).
+        */}
+        {unpriced && <p className={`${styles.small} ${styles.fromNote}`}>{t('shared.fromNote')}</p>}
         <p className={styles.small}>
-          {dataDate && `${t('shared.dataDate', { date: dataDate })} `}{t('operator.notOfficial', { operator: operatorText })}
+          {dataDate ? t('shared.dataShort', { date: dataDate, operator: operatorText }) : t('shared.notOfficialShort', { operator: operatorText })}
         </p>
       </section>
 

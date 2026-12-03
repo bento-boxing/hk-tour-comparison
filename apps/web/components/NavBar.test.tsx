@@ -24,21 +24,25 @@ const pageLinks = () => screen.getAllByRole('link').filter(link => !link.closest
 beforeEach(() => { window.localStorage.clear(); resetSavedCache(); resetTripCache(); });
 afterEach(() => { vi.restoreAllMocks(); });
 const savedLink = () => screen.getByRole('link', { name: /^已收藏|^Saved/ });
-/** What a link shows: its text without the hidden copy that keeps the saved link's room. */
+/** What a link shows as words: its text without the saved link's badge (drawn) and its spoken count (read out only). */
 const shown = (link: Element) => {
   const copy = link.cloneNode(true) as Element;
-  copy.querySelectorAll('[aria-hidden="true"]').forEach(hidden => hidden.remove());
-  return copy.textContent;
+  copy.querySelectorAll('[aria-hidden="true"], [class*="visuallyHidden"]').forEach(hidden => hidden.remove());
+  return copy.textContent?.trim();
 };
+/** The saved link's badge, if any. */
+const badge = () => savedLink().querySelector('[class*="badge"]');
 const css = () => readFileSync(join(__dirname, 'NavBar.module.css'), 'utf8').replace(/\s+/g, ' ');
 
 it('shows the site name, linking to the search page, the two page links and 已收藏 with its number', () => {
   render(<NavBar current="search" t={tZh} />);
   expect(screen.getByRole('link', { name: '跟邊團' })).toHaveAttribute('href', '/');
   expect(pageLinks().map(l => [shown(l), l.getAttribute('href')])).toEqual([
-    ['搜尋旅行團', '/'], ['連續行程', '/chain'], ['已收藏 (0)', '/saved'],
+    ['搜尋旅行團', '/'], ['連續行程', '/chain'], ['已收藏', '/saved'],
   ]);
-  expect(savedLink()).toHaveAccessibleName('已收藏 (0)');
+  // Nothing saved: no badge and no number, as the bottom bar's tab.
+  expect(savedLink()).toHaveAccessibleName('已收藏');
+  expect(badge()).toBeNull();
 });
 
 // Task 71: the header's link has the bottom bar's fault fixed too (wide screens).
@@ -105,7 +109,7 @@ it('ends with the language switch, labelled in the current language', () => {
   const group = screen.getByRole('group', { name: 'Language' });
   expect(nav).toContainElement(group);
   const links = pageLinks();
-  expect(links.map(shown)).toEqual(['Find tours', 'Plan a trip', 'Saved (0)']);
+  expect(links.map(shown)).toEqual(['Find tours', 'Plan a trip', 'Saved']);
   expect(links[2].compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(within(group).getByRole('link', { name: 'English' })).toHaveAttribute('aria-current', 'true');
   expect(screen.getByText('跟邊團')).toBeInTheDocument(); // the brand stays 跟邊團 in English
@@ -156,14 +160,19 @@ it('the number is this browser\'s saved tours; it follows a save at once, and th
   saveTour('jetour:THB');
   render(<NavBar current="search" t={tZh} />);
   expect(savedLink()).toHaveAccessibleName('已收藏 (2)');
+  // Drawn as the bottom bar's badge: the number alone, no brackets, hidden from assistive technology (the name says it).
+  expect(badge()).toHaveTextContent(/^2$/);
+  expect(badge()).toHaveAttribute('aria-hidden', 'true');
+  expect(shown(savedLink())).toBe('已收藏');
   act(() => { saveTour('bigline:X1'); });
   expect(savedLink()).toHaveAccessibleName('已收藏 (3)');
+  expect(badge()).toHaveTextContent(/^3$/);
   expect(savedLink()).toHaveAttribute('href', '/saved');
 });
 
 it('follows another tab: a save there changes the number here', () => {
   render(<NavBar current="search" t={makeT('en')} />);
-  expect(savedLink()).toHaveAccessibleName('Saved (0)');
+  expect(savedLink()).toHaveAccessibleName('Saved');
   act(() => {
     window.localStorage.setItem(SAVED_KEY, JSON.stringify([{ key: 'egl:KIX5', savedAt: 1 }]));
     window.dispatchEvent(new StorageEvent('storage', { key: SAVED_KEY }));
@@ -179,25 +188,29 @@ it('where the browser keeps nothing: the link without a number', () => {
   expect(savedLink()).toHaveAttribute('href', '/saved');
 });
 
-it('room for "(100)" is kept by a hidden copy stacked with the text, so nothing moves when the number appears; the underline is the text\'s own', () => {
+it('the badge is out of the layout, in room the link always keeps, so nothing moves when it appears or grows; the underline is the word\'s own', () => {
+  saveTour('egl:KIX5');
   render(<NavBar current="saved" t={tZh} />);
-  const link = savedLink();
-  const room = link.querySelector('[aria-hidden="true"]')!;
-  expect(room).toHaveTextContent('已收藏 (100)');
-  expect(room.className).toMatch(/savedRoom/);
-  expect(css()).toMatch(/\.savedText, \.savedRoom \{ grid-area: 1 \/ 1;/);
-  expect(css()).toMatch(/\.savedRoom \{ visibility: hidden; \}/);
-  // The link draws no underline of its own; the visible text does, so it is as long as what it underlines.
+  expect(css()).toMatch(/\.savedLink \{ padding-right: 26px; \}/);
+  // After the word, growing rightwards when it pulses, so the word is never covered.
+  expect(css()).toMatch(/\.badge \{ position: absolute; top: -5px; left: 100%; transform-origin: left center;/);
+  // The bottom bar's badge: the same tokens and proportions.
+  const tab = readFileSync(join(__dirname, 'TabBar.module.css'), 'utf8').replace(/\s+/g, ' ');
+  for (const part of ['min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;', 'background: var(--header-accent); color: var(--on-gold);',
+    'font-size: 11px; font-weight: 900; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums;']) {
+    expect(css()).toContain(part);
+    expect(tab).toContain(part);
+  }
+  // The link draws no underline of its own; the word does, so it is as long as the word.
   expect(css()).toMatch(/\.savedLink, \.savedLink:hover, \.savedLink\.current, \.savedLink\.current:hover \{ border-bottom-color: transparent; \}/);
   expect(css()).toMatch(/\.savedLink\.current \.savedText \{ border-bottom-color: var\(--header-accent\); \}/);
-  expect(css()).toMatch(/\.savedText \{ justify-self: start;/);
 });
 
 it('the server renders the link without a number; the number appears after hydration with no mismatch warning', async () => {
   saveTour('egl:KIX5');
   const html = renderToString(<NavBar current="search" t={tZh} />);
   expect(html).toContain('href="/saved"');
-  expect(html).not.toMatch(/\(1\)/);
+  expect(html).not.toMatch(/badge/);
   const container = document.createElement('div');
   container.innerHTML = html;
   document.body.append(container);
@@ -206,7 +219,7 @@ it('the server renders the link without a number; the number appears after hydra
   await act(async () => { root = hydrateRoot(container, <NavBar current="search" t={tZh} />); });
   expect(errors).not.toHaveBeenCalled();
   const link = container.querySelector('a[href="/saved"]')!;
-  expect(shown(link)).toBe('已收藏 (1)');
+  expect(link.querySelector('[class*="badge"]')).toHaveTextContent('1');
   act(() => root!.unmount());
   container.remove();
 });

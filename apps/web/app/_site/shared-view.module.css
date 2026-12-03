@@ -96,6 +96,9 @@
   grid-template-columns: repeat(auto-fill, minmax(min(100%, max(var(--dates-cell, 10em) + var(--dates-pad), (100% - (var(--dates-cols) - 1) * var(--dates-gap)) / var(--dates-cols))), 1fr));
 }
 .dates[data-one-column] .grid { grid-template-columns: minmax(0, 1fr); }
+/* A font wider than the estimate's (DepartureGrid): tighter cells first, so two columns hold on a phone. */
+.dates[data-compact] .cell { padding: 0 4px; gap: 4px; }
+.dates[data-compact] .weekday { font-size: 0.86em; }
 .cell {
   display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px;
   border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface);
@@ -120,6 +123,12 @@
 .moreOpenPhone, .moreOpenWide { display: none; }
 .more[open] .moreClosed { display: none; }
 .more[open] .moreOpenWide { display: inline; }
+
+/*
+ * Task 82b: what 起 means, only while a date marked so is in sight: one of the first 12 (wide) or 6 (phone), or any
+ * once 顯示全部 is open.
+ */
+.datesSection:not(:has(.more[open])):not(:has(.cell[data-unpriced]:not([data-later='wide']))) .fromNote { display: none; }
 
 /* 全部 N 個…旅行團 ›: to the similar tours' destination's page. */
 .allBox {
@@ -158,6 +167,7 @@
   .grid { --dates-cols: 2; --dates-gap: 6px; --dates-pad: 22px; font-size: 14px; }
   .cell { min-height: 40px; padding: 0 7px; gap: 6px; }
   .datesBlock:not(:has(.more[open])) .cell[data-later] { display: none; }
+  .datesSection:not(:has(.more[open])):not(:has(.cell[data-unpriced]:not([data-later]))) .fromNote { display: none; }
   .more:not([data-wide]) { display: block; }
   .more[open] .moreOpenWide { display: none; }
   .more[open] .moreOpenPhone { display: inline; }

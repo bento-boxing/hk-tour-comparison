@@ -58,13 +58,13 @@
 }
 
 /*
- * Task 82: after a save, 已收藏 flashes gold and its number pulses three times over 1.5s, to 2.5, 2.2 and 1.8 times its
- * size (the owner's approved pulse); TabBar keys them by the count of saves, so each save runs them again.
+ * Task 82: after a save, 已收藏 flashes gold and its number pulses twice over 1.05s, to 1.5 and then 1.3 times its size
+ * (the owner's approved pulse), about its centre; TabBar keys them by the count of saves, so each save runs them again.
  */
 .flash { animation: flash 1.2s ease-out; }
-.pop { animation: pulse 1.5s ease-in-out; }
+.pop { animation: pulse 1.05s ease-in-out; }
 @keyframes flash { 0%, 60% { color: var(--header-accent); } 100% { color: inherit; } }
-@keyframes pulse { 0% { transform: scale(1); } 14% { transform: scale(2.5); } 31% { transform: scale(1); } 48% { transform: scale(2.2); } 66% { transform: scale(1); } 83% { transform: scale(1.8); } 100% { transform: scale(1); } }
+@keyframes pulse { 0% { transform: scale(1); } 20% { transform: scale(1.5); } 46% { transform: scale(1); } 70% { transform: scale(1.3); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) {
   .flash, .pop { animation: none; }
 }

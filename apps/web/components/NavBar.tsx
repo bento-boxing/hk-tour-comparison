@@ -5,7 +5,6 @@ import { usePathname } from 'next/navigation';
 import { SiteLink } from './SiteLink';
 import type { T } from '../lib/i18n';
 import { localeHref } from '../lib/locale-path';
-import { SAVED_CAP } from '../lib/saved-list';
 import { getNoSavedTours, getSavedTours, subscribeSaved } from '../lib/saved-tours';
 import { useRememberedTrip } from '../lib/remembered-trip';
 import { getNoNote, getNoSaveCount, getNote, getSaveCount, headerAway, noticeHeight, subscribeNote } from '../lib/save-note';
@@ -26,18 +25,19 @@ const links: { page: NavPage; path: string; label: 'nav.search' | 'nav.chain' }[
 ];
 
 /**
- * 已收藏 (N): the saved page, with the number of tours this browser has saved. The link is always plain /saved and is
- * never prefetched: the list stays in the browser until the visitor opens that page (which then reads it). The server
- * cannot know the number, so it renders the link without one and the number appears after hydration. Nothing moves
- * when it does: the link is laid out as wide as '已收藏 (100)' (the most a browser saves; a hidden copy stacked under
- * the text), while the visible text, and with it the hover and current-page underline, is only as wide as itself.
+ * 已收藏 with the number of tours this browser has saved: the saved page. The number is the bottom bar's badge (task
+ * 82b, the owner's: a gold circle with the number in ink, at the top right of the word, none at zero), out of the
+ * layout; the link keeps room for the widest (100, the most a browser saves) after the word whatever the number, so
+ * nothing moves when it appears or changes. Read out after the word, as the bar's: '已收藏 (2)'. The link is always plain
+ * /saved and is never prefetched: the list stays in the browser until the visitor opens that page (which then reads
+ * it). The server cannot know the number, so it renders the link without one and the badge appears after hydration.
  */
 function SavedLink({ current, t }: { current: boolean; t: T }) {
   const saved = useSyncExternalStore(subscribeSaved, getSavedTours, getNoSavedTours);
-  const count = saved?.available ? saved.tours.length : null;
-  // Task 82: after each save the word turns gold for a moment and its number pulses three times (keyed by the count of
-  // saves, so it runs again for each); while the header is shown over the page (NavBar) the word stays gold. No box or
-  // outline; nothing moves with reduced motion. The note after saving finds the header by this text (data-saved-link).
+  const count = saved?.available ? saved.tours.length : 0;
+  // Task 82: after each save the badge pulses twice (keyed by the count of saves, so it runs again for each); the
+  // word is gold while the note after saving is up (NavBar sets data-note). No box or outline; nothing pulses with
+  // reduced motion. The note after saving finds the header by the word (data-saved-link).
   const saves = useSyncExternalStore(subscribeNote, getSaveCount, getNoSaveCount);
   return (
     <SiteLink
@@ -47,14 +47,15 @@ function SavedLink({ current, t }: { current: boolean; t: T }) {
       data-page="saved"
       aria-current={current ? 'page' : undefined}
     >
-      <span className={styles.savedStack}>
-        <span className={styles.savedText}>
-          <span key={`w${saves}`} data-saved-link="" className={saves > 0 ? styles.flash : undefined}>
-            {t('nav.saved')}
-            {count !== null && <> <span key={saves} className={saves > 0 ? `${styles.count} ${styles.pop}` : styles.count}>{t('nav.savedCount', { n: count })}</span></>}
-          </span>
-        </span>
-        <span className={styles.savedRoom} aria-hidden="true">{t('nav.saved')} {t('nav.savedCount', { n: SAVED_CAP })}</span>
+      <span className={styles.savedText}>
+        <span data-saved-link="">{t('nav.saved')}</span>
+        {count > 0 && (
+          <>
+            <span key={saves} className={saves > 0 ? `${styles.badge} ${styles.pop}` : styles.badge} aria-hidden="true">{count}</span>
+            {' '}
+            <span className={styles.visuallyHidden}>{t('tabs.count', { n: count })}</span>
+          </>
+        )}
       </span>
     </SiteLink>
   );
@@ -62,7 +63,7 @@ function SavedLink({ current, t }: { current: boolean; t: T }) {
 
 /**
  * The site's header bar (mock-up Rows; the saved link from RowsB13): the mark and name (a link to the search page), the
- * two page links and 已收藏 (N) (in the bar's language, the current one bold with a gold underline), then the
+ * two page links and 已收藏 with its badge (in the bar's language, the current one bold with a gold underline), then the
  * language and theme switches at the right. The bar is ink in the light theme and near-black in the dark one. On a
  * phone the name and the switches come first, then the three links on one line.
  * `current` is the page whose link is highlighted, if any. 連續行程 goes to the trip this browser remembers (task 71:
@@ -157,6 +158,8 @@ function useRevealOnSave(navRef: { current: HTMLElement | null }, slotRef: { cur
     const nav = navRef.current;
     const slot = slotRef.current;
     if (!nav || !slot) return;
+    // 已收藏 is gold while the note after saving is up (NavBar.module.css .bar[data-note]).
+    nav.toggleAttribute('data-note', up);
     if (!up) {
       if (!nav.hasAttribute('data-revealed') || leaving.current) return;
       if (followed.current || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { settle(); return; }

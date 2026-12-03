@@ -109,7 +109,10 @@ it('全部出發日期: every date in order, the cheapest in green, the first th
   expect(css).toMatch(/\.cell \{[^}]*white-space: nowrap;/);
   expect(dates.getAttribute('style')).toMatch(/--dates-cell: \d+(\.\d+)?em/);
   expect(css).toContain('.datesBlock:not(:has(.more[open])) .cell[data-later] { display: none; }');
-  expect(screen.getByText(/^資料日期 12月2日，以旅行社網站為準。 本頁並非東瀛遊的網站，本網站與東瀛遊並無任何關連。$/)).toBeInTheDocument();
+  // Task 82b: one short line (the operator pages keep their longer sentence).
+  expect(screen.getByText(/^資料日期 12月2日 · 並非東瀛遊官方網站$/)).toBeInTheDocument();
+  // No date without a price of its own here: no 起 line.
+  expect(screen.queryByText(/^「起」/)).toBeNull();
 });
 
 it('a date without a price of its own: the tour\'s lowest marked 起, never green, and a line saying what that means', async () => {
@@ -118,7 +121,13 @@ it('a date without a price of its own: the tour\'s lowest marked 起, never gree
   const cells = within(screen.getByRole('list', { name: '出發日期' })).getAllByRole('listitem');
   expect(cells[1]).toHaveTextContent('HK$7,999 起');
   expect(cells[1].querySelector(`.${styles.cheap}`)).toBeNull();
-  expect(screen.getByText('「起」：旅行社未列出該日的價錢，顯示的是這個團的最低價。')).toBeInTheDocument();
+  const note = screen.getByText('「起」＝該日未列價錢，顯示此團最低價');
+  expect(note).toHaveClass(styles.fromNote);
+  // Shown only while a date marked 起 is in sight (the first six or twelve, or all once 顯示全部 is open): CSS.
+  expect(cells[1]).toHaveAttribute('data-unpriced');
+  const css = readFileSync(join(__dirname, 'shared-view.module.css'), 'utf8').replace(/\s+/g, ' ');
+  expect(css).toContain(".datesSection:not(:has(.more[open])):not(:has(.cell[data-unpriced]:not([data-later='wide']))) .fromNote { display: none; }");
+  expect(css).toContain('.datesSection:not(:has(.more[open])):not(:has(.cell[data-unpriced]:not([data-later]))) .fromNote { display: none; }');
   // Six or fewer: no 顯示全部.
   expect(document.querySelector(`.${styles.more}`)).toBeNull();
 });
