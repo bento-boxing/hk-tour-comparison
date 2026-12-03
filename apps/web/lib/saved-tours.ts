@@ -135,6 +135,34 @@ export function saveTour(key: string, { label, now = Date.now() }: { label?: str
   return write(current, [...current.tours, entry].slice(-SAVED_CAP));
 }
 
+/**
+ * Adds several tours at once (a shared list's ＋ 全部加入我的收藏, task 82), in one write, never removing any saved tour:
+ * those not saved yet are added, the first of `entries` as the newest, as long as there is room under SAVED_CAP; the
+ * rest are left out and counted. Read afresh from storage first, as saveTour. Null when nothing could be written
+ * (storage unavailable or full).
+ */
+export function saveTours(
+  entries: readonly { key: string; label?: string }[], now: number = Date.now(),
+): { added: number; left: number } | null {
+  const current = load();
+  if (!current.available) {
+    cache = current;
+    notify();
+    return null;
+  }
+  const fresh: SavedTour[] = [];
+  for (const { key, label } of entries) {
+    if (!isTourKey(key) || current.tours.some(t => t.key === key) || fresh.some(t => t.key === key)) continue;
+    const kept = cleanLabel(label);
+    fresh.push(kept === undefined ? { key, savedAt: now } : { key, savedAt: now, label: kept });
+  }
+  const room = Math.max(0, SAVED_CAP - current.tours.length);
+  const added = fresh.slice(0, room);
+  if (added.length === 0) return { added: 0, left: fresh.length };
+  // Stored oldest first: the first entry goes last, so it reads first on the saved page (newest first).
+  return write(current, [...current.tours, ...added.reverse()]) ? { added: added.length, left: fresh.length - added.length } : null;
+}
+
 /** Removes the tour from the list (read afresh from storage first, as saveTour). False when the write failed. */
 export function unsaveTour(key: string): boolean {
   const current = load();

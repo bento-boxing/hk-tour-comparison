@@ -183,6 +183,7 @@ function searchKey(build: string, query: SearchQuery, locale: Locale): SearchKey
   const filters: KeyFilters = {
     destination: canonicalDestination(f.destination),
     excludeCountryIds: canonicalList(f.excludeCountryIds),
+    allCountryIds: canonicalList(f.allCountryIds),
     dateFrom: f.dateFrom ?? null, dateTo: f.dateTo ?? null,
     travelFrom: f.travelFrom ?? null, travelTo: f.travelTo ?? null,
     daysMin: f.daysMin ?? null, daysMax: f.daysMax ?? null,

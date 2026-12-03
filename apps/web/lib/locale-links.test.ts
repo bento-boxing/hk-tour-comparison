@@ -36,6 +36,7 @@ const EXTERNAL_HREFS: Record<string, string[]> = {
   'components/TripPhone.tsx': ['href={tour.url}'], // the operator's own page (a tour of the trip, on a phone)
   'app/_site/about-page.tsx': ['href={`mailto:${contactEmail}`}'], // the contact address
   'app/_site/operator-page.tsx': ['href={officialSite}'], // the operator's own home page (lib/operators.ts officialSiteUrl)
+  'components/SharedParts.tsx': ['href={url}'], // task 82: the operator's own page (a shared tour's 去…網站報名 ↗)
   // Not leaving at all: the jump links to the parts of the world on the same page (#china), so no language to carry.
   'app/_site/tours-page.tsx': ['href={`#${group.id}`}'],
   // The phone filter bar and sheet without JavaScript: 篩選 and × jump within the page (#filter-sheet, #filter-bar);

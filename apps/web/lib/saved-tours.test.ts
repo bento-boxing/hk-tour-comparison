@@ -1,6 +1,6 @@
 import { it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
-  getNoSavedTours, getSavedTours, newestFirst, resetSavedCache, saveTour, subscribeSaved, unsaveTour,
+  getNoSavedTours, getSavedTours, newestFirst, resetSavedCache, saveTour, saveTours, subscribeSaved, unsaveTour,
   SAVED_KEY, SAVED_LABEL_MAX, SAVED_LABEL_WORD_MAX,
 } from './saved-tours';
 import { places } from '@hktours/core';
@@ -224,4 +224,28 @@ it('back from the back/forward cache (pageshow, persisted): read again, since an
   expect(listener).toHaveBeenCalledTimes(1);
   expect(keys()).toEqual(['egl:T1', 'jetour:T2']);
   unsubscribe();
+});
+
+it('task 82: several at once (a shared list\'s 全部加入): one write, none removed, the first given read first; a full list is not overrun', () => {
+  saveTour('egl:OLD', { now: 1 });
+  expect(saveTours([{ key: 'egl:A', label: '東瀛遊：大阪，5天4夜' }, { key: 'egl:OLD' }, { key: 'bad key' }, { key: 'jetour:B' }], 50))
+    .toEqual({ added: 2, left: 0 });
+  expect(newestFirst(getSavedTours())).toEqual(['egl:A', 'jetour:B', 'egl:OLD']);
+  expect(getSavedTours().tours.find(t => t.key === 'egl:A')).toEqual({ key: 'egl:A', savedAt: 50, label: '東瀛遊：大阪，5天4夜' });
+  // Nothing new: nothing written, nothing left.
+  expect(saveTours([{ key: 'egl:A' }])).toEqual({ added: 0, left: 0 });
+  // Room for one more only: the first given goes in, the rest are counted, and none saved before is dropped.
+  window.localStorage.setItem(SAVED_KEY, JSON.stringify(Array.from({ length: SAVED_CAP - 1 }, (_, i) => ({ key: `egl:T${i}`, savedAt: i }))));
+  resetSavedCache();
+  expect(saveTours([{ key: 'jetour:X' }, { key: 'jetour:Y' }, { key: 'jetour:Z' }])).toEqual({ added: 1, left: 2 });
+  expect(keys()).toHaveLength(SAVED_CAP);
+  expect(keys()).toContain('egl:T0');
+  expect(keys()).toContain('jetour:X');
+});
+
+it('task 82: several at once where nothing can be written: null, and the list as it was', () => {
+  saveTour('egl:OLD', { now: 1 });
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
+  expect(saveTours([{ key: 'egl:A' }])).toBeNull();
+  expect(keys()).toEqual(['egl:OLD']);
 });

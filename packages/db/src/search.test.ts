@@ -85,6 +85,32 @@ function countingDb(inner: Db): { db: Db; count: () => number } {
   return { db, count: () => n };
 }
 
+describe('allCountryIds (task 82: a shared tour\'s similar tours across several countries)', () => {
+  let db: Db;
+  beforeAll(async () => {
+    db = await createTestDb();
+    await save(db, 'egl', [KIX5]);
+    await save(db, 'charming', [
+      tour('charming', 'JPKR', [OSAKA, SEOUL, NAMI], 6, [{ date: '2026-12-20', priceHkd: 9000 }], 9000),
+      tour('charming', 'KRTW', [SEOUL, TAIPEI], 6, [{ date: '2026-12-21', priceHkd: 8000 }], 8000),
+    ]);
+  });
+  afterAll(async () => { await db.close(); });
+  const keys = async (filters: TourFilters) => (await searchTours(db, { filters, sort: 'price', page: 1, today })).tours.map(t => t.key);
+
+  it('keeps only the tours with a stop in every one of the countries, each counted once', async () => {
+    expect(await keys({ allCountryIds: ['japan', 'korea'] })).toEqual(['charming:JPKR']);
+    expect(await keys({ allCountryIds: ['korea', 'korea', 'taiwan'] })).toEqual(['charming:KRTW']);
+    expect(await keys({ allCountryIds: ['korea'] })).toEqual(['charming:KRTW', 'charming:JPKR']);
+    expect(await keys({ allCountryIds: ['japan', 'taiwan'] })).toEqual([]);
+  });
+
+  it('works with the other filters, and an empty list is no filter', async () => {
+    expect(await keys({ allCountryIds: ['korea'], destination: { countryId: 'japan', regionId: null } })).toEqual(['charming:JPKR']);
+    expect(await keys({ allCountryIds: [] })).toHaveLength(3);
+  });
+});
+
 describe('on the seed table', () => {
   let db: Db;
   beforeAll(async () => { db = await createTestDb(); await seed(db); });

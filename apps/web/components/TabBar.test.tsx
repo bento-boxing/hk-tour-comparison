@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { act, render, screen, fireEvent } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { hydrateRoot } from 'react-dom/client';
-import { NoCurrentTab, TabBar, tabFor } from './TabBar';
+import { MarkTab, NoCurrentTab, TabBar, tabFor } from './TabBar';
 import { makeT } from '../lib/i18n';
 import { resetSavedCache, saveTour, SAVED_KEY } from '../lib/saved-tours';
 import { rememberTrip, resetTripCache, TRIP_KEY } from '../lib/remembered-trip';
@@ -206,4 +206,14 @@ it('a page that belongs to no tab though its address looks like one (a not-found
 
 it('slides away while a card\'s list of dates is open, so it never covers the list', () => {
   expect(css()).toMatch(/@media \(max-width: 1023px\) \{[^@]*:global\(body:has\(\[data-departure-picker\]\)\) \.bar \{ transform: translateY\(100%\); \}/);
+});
+
+it('task 82: a page that names its tab (a shared tour\'s, at the saved page\'s address) has it current, drawn so from the server\'s HTML', () => {
+  address.pathname = '/saved';
+  const html = renderToString(<><TabBar t={tZh} /><MarkTab tab="search" /></>);
+  // The server marks by the address; the marker it draws lets the stylesheet show 搜尋 as current before any script.
+  expect(html).toContain('data-mark-tab="search"');
+  expect(css()).toContain(":global(body:has([data-mark-tab='search'])) .tab[data-tab='search'] {");
+  render(<><TabBar t={tZh} /><MarkTab tab="search" /></>);
+  expect(screen.getAllByRole('link').map(a => a.getAttribute('aria-current'))).toEqual(['page', null, null]);
 });

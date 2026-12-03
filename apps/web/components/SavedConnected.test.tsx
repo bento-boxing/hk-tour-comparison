@@ -1,5 +1,5 @@
 import { it, expect, vi, beforeAll, afterAll, beforeEach, afterEach, describe } from 'vitest';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, cleanup as cleanupAll, render, screen, within } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { hydrateRoot } from 'react-dom/client';
 import userEvent from '@testing-library/user-event';
@@ -76,6 +76,36 @@ function Page({ initial, locale = 'zh-Hant' }: { initial: string; locale?: Local
 const address = () => screen.getByTestId('address').textContent;
 
 describe('the visitor\'s own list', () => {
+  it('task 82: 分享整個清單 copies one link holding the whole list, newest first; at most 50, and a line says so beyond', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    try {
+      store(['egl:KIX5', 'jetour:THB']);
+      const { unmount } = render(<Page initial={savedHref(['jetour:THB', 'egl:KIX5'])} />);
+      await user.click(screen.getByRole('button', { name: '分享整個清單' }));
+      expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/saved?tours=jetour:THB,egl:KIX5`);
+      expect(screen.getByRole('button', { name: '✓ 已複製連結' })).toBeInTheDocument();
+      unmount();
+      const many = Array.from({ length: 60 }, (_, i) => `egl:T${i}`);
+      store(many);
+      resetSavedCache();
+      render(<Page initial={savedHref([...many].reverse())} />);
+      expect(screen.getByText('連結只包括最新收藏的 50 個旅行團。')).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('task 82: no 分享整個清單 with nothing saved, nor for a list from a link', () => {
+    render(<Page initial="/saved" />);
+    expect(screen.queryByRole('button', { name: '分享整個清單' })).toBeNull();
+    cleanupAll();
+    store(['egl:KIX5']);
+    render(<Page initial={savedHref(['jetour:THB'])} />);
+    expect(screen.queryByRole('button', { name: '分享整個清單' })).toBeNull();
+  });
+
   it('the saved tours as the search page\'s rows, newest saved first, each with 已收藏 pressed, 加入行程 and its link', () => {
     store(['egl:KIX5', 'jetour:THB']);
     render(<Page initial={savedHref(['jetour:THB', 'egl:KIX5'])} />);

@@ -13,7 +13,9 @@ import { chainStartHref } from '../lib/chain-href';
 import { markTripAction } from '../lib/remembered-trip';
 import { savedHref } from '../lib/saved-list';
 import { getNoSavedTours, getSavedTours, newestFirst, subscribeSaved, unsaveTour } from '../lib/saved-tours';
+import { SHARE_CAP } from '../lib/share-link';
 import { Results } from './Results';
+import { ShareButton } from './ShareButton';
 import { UpdatedNote } from './ListFooter';
 import styles from './SavedConnected.module.css';
 
@@ -110,6 +112,18 @@ export function SavedConnected({ asked, dropped, tours, operators, today, now }:
       */}
       {mode !== 'link' && saved?.available !== false && (
         <p className={styles.phoneLine}>{mode === 'own' && own !== null ? t('saved.countLine', { n: own.length }) : '\u00a0'}</p>
+      )}
+      {/*
+        Task 82 (the owner's drawing Mobile30SavedShare): 分享整個清單 shares one link holding the visitor's own list,
+        newest saved first, its first SHARE_CAP tours (a line says so when more are saved). Drawn by the server too when
+        the address lists tours (almost always the visitor's own, put there by this page), so the page does not move when
+        the list is read; gone once the list turns out to be a link's, or empty.
+      */}
+      {(mode === 'own' ? own !== null && own.length > 0 : mode === null && asked.length > 0) && (
+        <div className={styles.share}>
+          <ShareButton keys={(mode === 'own' && own ? own : asked).slice(0, SHARE_CAP)} label={t('share.list')} t={t} className={styles.shareButton} />
+          {mode === 'own' && own !== null && own.length > SHARE_CAP && <p className={styles.shareCap}>{t('share.listCap', { n: SHARE_CAP })}</p>}
+        </div>
       )}
       {saved?.available === false && <p className={styles.notice} role="status">{t('saved.unavailable')}</p>}
       {mode === 'own' && linkHeldNothing && <p className={styles.notice} role="status">{t('saved.nothingReadable')}</p>}

@@ -110,11 +110,11 @@ describe('the key is built only from validated values, in a canonical form', () 
     for (const odd of [24, 25, 0, undefined]) {
       expect(await keyFor({ ...base, pageSize: odd as SearchQuery['pageSize'] }), String(odd)).toBe(none);
     }
-    // The read runs on the key's size: a page of 48 asks the database for 48 rows ($16 limit, $17 offset).
+    // The read runs on the key's size: a page of 48 asks the database for 48 rows ($17 limit, $18 offset).
     const params: unknown[][] = [];
     const db = { query: async (_sql: string, p: unknown[]) => { params.push(p); return params.length === 1 ? [{ total: 100 }] : []; } } as unknown as Db;
     await createReads(() => [], jsonStore().cache, BUILD).searchTours(db, { ...base, page: 2, pageSize: 48 }, 'en');
-    expect([params[1][15], params[1][16]]).toEqual([48, 48]);
+    expect([params[1][16], params[1][17]]).toEqual([48, 48]);
   });
 
   it('a filter of 0 is kept: in the key as 0, and passed to the database as 0', async () => {
@@ -138,7 +138,7 @@ describe('the key is built only from validated values, in a canonical form', () 
   it('example keys, as stored', async () => {
     expect(await keyFor({ ...base, filters: { destination: { countryId: 'japan', regionId: 'japan-kansai' }, operators: ['jetour', 'egl'] } }))
       .toBe('{"build":"abc123","read":"searchTours","today":"2026-11-12","sort":"price","page":1,"pageSize":24,"locale":null,"filters":{'
-        + '"destination":{"countryId":"japan","regionId":"japan-kansai"},"excludeCountryIds":null,"dateFrom":null,"dateTo":null,'
+        + '"destination":{"countryId":"japan","regionId":"japan-kansai"},"excludeCountryIds":null,"allCountryIds":null,"dateFrom":null,"dateTo":null,'
         + '"travelFrom":null,"travelTo":null,"daysMin":null,"daysMax":null,"priceMin":null,"priceMax":null,"operators":["egl","jetour"]}}');
   });
 });
@@ -169,7 +169,7 @@ describe('the language splits the cache only for the destination sorts', () => {
     const db = {
       query: async (sql: string, params: unknown[]) => {
         if (sql.includes('as total from matched')) return [{ total: 1 }];
-        rankings.push(params[14]);
+        rankings.push(params[15]);
         return [];
       },
     } as unknown as Db;

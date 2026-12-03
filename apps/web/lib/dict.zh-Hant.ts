@@ -409,6 +409,35 @@ const zh = {
   'trip.notYours': '這不是你儲存的行程',
   'trip.notSaved': '這個行程未儲存',
   'trip.adopt': '改用這個行程',
+  // Task 82: the note after saving, sharing, and the pages a shared link opens.
+  'note.saved': '已收藏', // the note after saving a tour, at its left
+  'note.share': '分享這個團', // … its button
+  'note.copied': '已複製連結', // read out once a link was copied
+  'note.copiedShort': '✓ 已複製連結', // the note's (or a share button's) words once the link was copied
+  'share.list': '分享整個清單', // the saved page's box
+  'share.listCap': '連結只包括最新收藏的 {n} 個旅行團。', // under it, when more are saved
+  'share.share': '分享', // the shared tour page's share button
+  'shared.listTitle': '分享給你的清單', // the shared list's heading and title
+  'shared.count': '{n} 個旅行團 · 日期和價錢是現時的資料',
+  'shared.addAll': '＋ 全部加入我的收藏',
+  'shared.addedAll': '✓ 已全部加入你的收藏',
+  'shared.addedSome': '已加入 {added} 個。收藏最多 {cap} 個，其餘 {left} 個未能加入。',
+  'shared.noneListed': '連結內的旅行團現已不再列出。', // none of a shared link's tours is listed now
+  'shared.goneOne': '這個旅行團現已不再列出：旅行社已不再列出它，或它已沒有將來的出發日期。',
+  'shared.goneTitle': '這個旅行團已不再列出', // the heading and title of a link to one tour no longer listed
+  'shared.goTo': '去{operator}網站報名 ↗', // the shared tour page's gold button
+  'shared.goAgain': '再看{operator}網站 ↗', // … once opened in this tab
+  'shared.dates': '出發日期',
+  'shared.datesKey': '{n} 個 · 綠色是最平',
+  'shared.datesCount': '{n} 個', // … when no date has a price of its own
+  'shared.datesMore': '顯示全部 {n} 個出發日期 ▾',
+  'shared.datesLess': '只顯示頭 {k} 個 ▴',
+  'shared.fromNote': '「起」：旅行社未列出該日的價錢，顯示的是這個團的最低價。',
+  'shared.dataDate': '資料日期 {date}，以旅行社網站為準。',
+  'shared.similar': '類似的旅行團',
+  'shared.similarKey': '{place} · {min} 至 {max} 天 · 由平至貴',
+  'shared.similarNone': '暫時沒有類似的旅行團。',
+  'shared.allOf': '全部 {n} 個{place}旅行團 ›',
 };
 
 export default zh;

@@ -102,8 +102,10 @@ it('walks every folder: nested CSS modules, lib components, and the exceptions e
  * filter bar, the language notice's height, which its phone bar sticks below (read with a fallback); --screen-head
  * (not a colour) by the phone search screen, its head's height, under which its suggestions start; --panel-max (not a
  * colour) by the wide search panel as it opens, the height left for its choices (read with a fallback).
+ * Task 82, none a colour: --dates-* by a shared tour's grid of dates (its columns, gap and least cell width, the last
+ * set inline by the server); --arrow-x by the note after saving, where its arrow points.
  */
-const LOCAL_PROPERTIES = /^--(c|tip-shift|mark-primary|mark-accent|band-focus|search-[a-z]+|col-[a-z]+|notice-h|screen-head|panel-max)$/;
+const LOCAL_PROPERTIES = /^--(c|tip-shift|mark-primary|mark-accent|band-focus|search-[a-z]+|col-[a-z]+|notice-h|screen-head|panel-max|dates-[a-z]+|arrow-x)$/;
 
 it('every custom property a stylesheet reads is a theme token or set where it is used: no old colour name is left', () => {
   const tokens = new Set([...readFileSync(join(WEB, 'lib/theme.css'), 'utf8').matchAll(/(--[\w-]+)\s*:/g)].map(m => m[1]));

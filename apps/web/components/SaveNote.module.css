@@ -1,0 +1,64 @@
+/*
+ * The note after saving (components/SaveNote; the owner's drawings Mobile39SavePoint and WideNoteC): the header's
+ * colours, ★ 已收藏 at the left and 分享這個團 (gold, underlined, 44px tall) at the right; on the phone layout a small
+ * arrow on its bottom edge at the bottom bar's 已收藏. Fixed in the window at the place SaveNote measured (left, width, top or bottom: inline). In the top layer
+ * (popover) the browser's own popover look is undone here: no inset, margin, padding or scrolling of its own.
+ */
+.note {
+  position: fixed; z-index: 950; inset: auto; margin: 0; height: auto; overflow: visible;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 48px; padding: 0 6px 0 14px;
+  border: 1px solid var(--line-control); border-radius: var(--radius-card);
+  background: var(--header-bg); color: var(--header-text); box-shadow: 0 4px 14px var(--shadow);
+  font-family: var(--font); font-size: 14px; line-height: 1.4;
+  /* A swipe is the note's own (SaveNote): the page does not scroll under a finger on it. */
+  touch-action: none;
+  animation: rise 0.25s ease-out;
+}
+/* Under the header (the wide layout, or a phone turned sideways): a little larger, as drawn, and no arrow; it comes down. */
+.note:not([data-arrow='down']) { min-height: 52px; padding-left: 16px; font-size: 15px; animation-name: drop; }
+/* A newer save while a note is up: the same place, new content, no slide. */
+.note[data-replaced] { animation: none; }
+
+.saved { font-weight: 700; white-space: nowrap; }
+.star { margin-right: 6px; color: var(--header-accent); }
+
+.share {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px;
+  border: 0; border-radius: var(--radius-control); background: transparent; color: var(--header-accent);
+  font: inherit; font-weight: 900; white-space: nowrap; cursor: pointer;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.share:focus-visible { outline: 2px solid var(--header-accent); outline-offset: -2px; }
+/* ✓ 已複製連結: the same button, now the note's only words, at its left, plain. */
+.note[data-copied] .saved { display: none; }
+.note[data-copied] .share { flex: 1; padding-left: 0; color: var(--header-text); font-weight: 700; text-decoration: none; }
+
+/* The arrow: a triangle in the note's colour, its tip at --arrow-x from the note's left edge. */
+.arrow {
+  position: absolute; left: calc(var(--arrow-x, 50%) - 10px); width: 0; height: 0;
+  border-left: 10px solid transparent; border-right: 10px solid transparent;
+}
+.note[data-arrow='down'] .arrow { bottom: -10px; border-top: 10px solid var(--header-bg); animation: nudge-down 0.9s ease-in-out 0.25s; }
+
+@keyframes rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@keyframes drop { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
+@keyframes nudge-down { 0%, 50%, 100% { transform: none; } 25%, 75% { transform: translateY(5px); } }
+
+/*
+ * Where the browser has no top layer (popover), the note is fixed in its button's box (a row's pair of buttons makes
+ * its own stacking context): that box is lifted above the rest of the page while the note is in it.
+ */
+@supports not selector(:popover-open) {
+  :global(:has(> [data-save-note])) { z-index: 950; }
+}
+
+/* Reduced motion: the note simply appears; nothing slides or nudges. */
+@media (prefers-reduced-motion: reduce) {
+  .note, .note .arrow { animation: none; }
+}
+
+.visuallyHidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap; border: 0;
+}

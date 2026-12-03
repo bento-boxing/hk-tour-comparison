@@ -8,6 +8,7 @@ import { requestDb, storedDb } from '../../lib/db';
 import { cachedReads, loadSearchPage, type SearchPageData } from '../../lib/search-page-data';
 import { loadChainPage, type ChainPageData } from '../../lib/chain-page-data';
 import { loadSavedPage, type SavedPageData } from '../../lib/saved-page-data';
+import { loadSharedPage, type SharedPageData } from '../../lib/shared-page-data';
 import { shownOperators } from '../../lib/operators';
 import { currentWindow, type SeasonId, type SeasonWindow } from '../../lib/seasons';
 import { monthCounts, seasonCounts, type MonthCount, type SeasonCount } from '../../lib/season-counts';
@@ -105,6 +106,15 @@ export const loadChain = cache(async (locale: Locale, query: string): Promise<Lo
 export const loadSaved = cache(async (query: string): Promise<Loaded<SavedPageData>> => {
   const today = todayInHongKong();
   return attempt('saved page', today, async () => loadSavedPage(requestDb, paramsOf(query), today, cachedReads));
+});
+
+/**
+ * A shared link's page's data (task 82: the saved page's address with `tours`): the tours it holds and, for one tour,
+ * its similar tours; with no readable key, no database read at all. Shared by the page and its metadata (its title).
+ */
+export const loadShared = cache(async (locale: Locale, query: string): Promise<Loaded<SharedPageData>> => {
+  const today = todayInHongKong();
+  return attempt('shared page', today, async () => loadSharedPage(requestDb, paramsOf(query), today, locale, cachedReads));
 });
 
 /** An operator's page's data: the operator's own listing, and its tours as the search page reads them. */

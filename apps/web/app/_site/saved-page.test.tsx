@@ -29,10 +29,10 @@ it.each([
   ['zh-Hant', '已收藏的旅行團'],
   ['zh-Hans', '已收藏的旅行团'],
   ['en', 'Saved tours'],
-] as const)('%s: titled %s, its own address as canonical, the three languages as alternates, and always noindex', (locale, title) => {
+] as const)('%s: titled %s, its own address as canonical, the three languages as alternates, and always noindex', async (locale, title) => {
   const canonical = siteUrl(localeHref(locale, '/saved'));
   expect(canonical).toMatch(/\/saved$/);
-  const metadata = savedPageMetadata(locale);
+  const metadata = await savedPageMetadata(locale);
   expect(metadata.title).toBe(title);
   expect(metadata.robots).toEqual({ index: false });
   expect(metadata.alternates?.canonical).toBe(canonical);

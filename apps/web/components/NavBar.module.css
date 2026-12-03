@@ -1,5 +1,19 @@
 /* Mock-up Rows header: ink (near-black in dark), 60px tall, the content column's width. */
 .bar { background: var(--header-bg); color: var(--header-text); }
+/*
+ * Task 82: after a save with the header scrolled out of view (the wide layout's header holds 已收藏), the header comes
+ * down over the top of the window while the note after saving is up (NavBar useRevealOnSave sets its top under the
+ * language notice); its slot keeps its height in the page, so nothing moves. 已收藏 stays gold meanwhile.
+ */
+.slot { display: block; }
+.bar[data-revealed] {
+  position: fixed; left: 0; right: 0; z-index: 940; box-shadow: 0 4px 14px var(--shadow);
+  animation: reveal 0.25s ease-out;
+}
+.bar[data-leaving] { animation: conceal 0.2s ease-in forwards; }
+.bar[data-revealed] [data-saved-link] { color: var(--header-accent); }
+@keyframes reveal { from { transform: translateY(-100%); } to { transform: none; } }
+@keyframes conceal { from { transform: none; } to { transform: translateY(-100%); } }
 .inner {
   max-width: 1280px; margin: 0 auto; padding: 0 24px; min-height: 60px;
   display: flex; flex-wrap: wrap; align-items: center; column-gap: 28px;
@@ -31,7 +45,23 @@
 .savedRoom { visibility: hidden; }
 .savedLink:hover .savedText { border-bottom-color: var(--header-text); }
 .savedLink.current .savedText { border-bottom-color: var(--header-accent); }
-.count { font-variant-numeric: tabular-nums; }
+.count { display: inline-block; font-variant-numeric: tabular-nums; transform-origin: left center; }
+/*
+ * Task 82: after a save the word turns gold for a moment and the number pulses three times over 1.5s, to 2.5, 2.2 and
+ * 1.8 times its size (the owner's approved pulse), growing rightwards so it never covers the word; NavBar keys both by
+ * the count of saves. Nothing slides or pulses with reduced motion.
+ */
+.flash { animation: flash 1.6s ease-out; }
+.pop { animation: pulse 1.5s ease-in-out; }
+@keyframes flash { 0%, 75% { color: var(--header-accent); } 100% { color: inherit; } }
+@keyframes pulse { 0% { transform: scale(1); } 14% { transform: scale(2.5); } 31% { transform: scale(1); } 48% { transform: scale(2.2); } 66% { transform: scale(1); } 83% { transform: scale(1.8); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .flash, .pop, .bar[data-revealed], .bar[data-leaving] { animation: none; }
+}
+/* Task 82: a page that names its tab (TabBar MarkTab) has that link current from the server's HTML on. */
+:global(body:has([data-mark-tab='search'])) .current:not([data-page='search']) { font-weight: 400; border-bottom-color: transparent; }
+:global(body:has([data-mark-tab='search'])) .savedLink.current .savedText { border-bottom-color: transparent; }
+:global(body:has([data-mark-tab='search'])) .link[data-page='search'] { font-weight: 700; border-bottom-color: var(--header-accent); }
 .name:focus-visible, .link:focus-visible { outline: 2px solid var(--header-accent); outline-offset: 2px; }
 /* The language and theme switches, together at the right. */
 .tools { margin-left: auto; display: flex; align-items: center; column-gap: 6px; }

@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useT } from '../lib/i18n-client';
 import { splitLocalePath } from '../lib/locale-path';
 import { NavBar, type NavPage } from './NavBar';
+import { useMarkedTab } from './TabBar';
 
 /**
  * The page a path shows, whatever its language ('/en/chain' is the chaining page). A destination's page
@@ -20,5 +21,8 @@ export function pageFor(pathname: string): NavPage | undefined {
 
 /** The nav bar for the root layout, which cannot know the current path on the server. */
 export function SiteNav() {
-  return <NavBar current={pageFor(usePathname())} t={useT()} />;
+  // A page that marks another tab than its address's (MarkTab: a shared tour's page) marks the same link here.
+  const marked = useMarkedTab();
+  const fromPath = pageFor(usePathname());
+  return <NavBar current={marked ?? fromPath} t={useT()} />;
 }

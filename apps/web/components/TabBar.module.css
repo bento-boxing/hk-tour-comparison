@@ -32,6 +32,16 @@
   color: inherit; text-decoration: none; font-size: 12px; font-weight: 500; line-height: 1.25;
 }
 .tab[aria-current='page'] { border-top-color: var(--header-accent); color: var(--header-text); font-weight: 700; }
+/*
+ * Task 82: a page that names its tab (MarkTab: a shared tour's page, at the saved page's address marks 搜尋) is drawn
+ * with that tab current from the server's HTML on, before the scripts move aria-current there.
+ */
+:global(body:has([data-mark-tab='search'])) .tab[aria-current='page']:not([data-tab='search']) {
+  border-top-color: transparent; color: inherit; font-weight: 500;
+}
+:global(body:has([data-mark-tab='search'])) .tab[data-tab='search'] {
+  border-top-color: var(--header-accent); color: var(--header-text); font-weight: 700;
+}
 .tab:focus-visible { outline: 2px solid var(--header-accent); outline-offset: -4px; }
 .icon {
   flex: none; width: 22px; height: 22px;
@@ -45,6 +55,18 @@
   min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
   background: var(--header-accent); color: var(--on-gold);
   font-size: 11px; font-weight: 900; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Task 82: after a save, 已收藏 flashes gold and its number pulses three times over 1.5s, to 2.5, 2.2 and 1.8 times its
+ * size (the owner's approved pulse); TabBar keys them by the count of saves, so each save runs them again.
+ */
+.flash { animation: flash 1.2s ease-out; }
+.pop { animation: pulse 1.5s ease-in-out; }
+@keyframes flash { 0%, 60% { color: var(--header-accent); } 100% { color: inherit; } }
+@keyframes pulse { 0% { transform: scale(1); } 14% { transform: scale(2.5); } 31% { transform: scale(1); } 48% { transform: scale(2.2); } 66% { transform: scale(1); } 83% { transform: scale(1.8); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .flash, .pop { animation: none; }
 }
 
 .visuallyHidden {

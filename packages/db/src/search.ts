@@ -8,6 +8,11 @@ import type { Db } from './db';
 export interface TourFilters {
   destination?: Destination;          // matches if ANY stop is in it
   excludeCountryIds?: string[];       // drops tours with ANY stop in these countries
+  /**
+   * Keeps only tours with a stop in EVERY one of these countries (task 82: a shared tour's similar tours, when it
+   * covers several countries). Each id counts once; an empty list is no filter.
+   */
+  allCountryIds?: string[];
   dateFrom?: IsoDate; dateTo?: IsoDate; // departure window, inclusive
   /**
    * The visitor's free dates, inclusive: a departure fits when it leaves on or after travelFrom and is back
@@ -55,14 +60,14 @@ export interface SearchInput {
 export interface OperatorInfo { id: OperatorId; nameZh: string; nameEn: string; color: string; lastGoodRunAt: string | null }
 
 /*
- * Every query below shares one parameter list ($1 … $14); a null parameter
+ * Every query below shares one parameter list ($1 … $15); a null parameter
  * switches its condition off. Values only ever travel as parameters.
  *
  *   $1 today        $2 dateFrom     $3 dateTo
  *   $4 countryId    $5 regionId     $6 excludeCountryIds (text[])
  *   $7 daysMin      $8 daysMax      $9 priceMin    $10 priceMax
  *   $11 operators (text[])          $12 tour keys (text[])
- *   $13 travelFrom  $14 travelTo
+ *   $13 travelFrom  $14 travelTo    $15 allCountryIds (text[], each once)
  */
 type Params = [
   today: IsoDate, dateFrom: IsoDate | null, dateTo: IsoDate | null,
@@ -70,6 +75,7 @@ type Params = [
   daysMin: number | null, daysMax: number | null, priceMin: number | null, priceMax: number | null,
   operators: string[] | null, keys: string[] | null,
   travelFrom: IsoDate | null, travelTo: IsoDate | null,
+  allCountryIds: string[] | null,
 ];
 
 /**
@@ -133,6 +139,9 @@ with eligible as (
     and ($8::int is null or t.days <= $8::int)
     and ($11::text[] is null or t.operator_id = any($11::text[]))
     and ($12::text[] is null or t.operator_id || ':' || t.code = any($12::text[]))
+    and ($15::text[] is null or (
+          select count(distinct s.country_id) from tour_stops s
+          where s.tour_id = t.id and s.country_id = any($15::text[])) = cardinality($15::text[]))
   group by t.id, fb.price
   having count(*) filter (where ${IN_WINDOW}) > 0
 ),
@@ -166,8 +175,8 @@ interface TourRow {
 }
 
 /**
- * One page of `matched`, in sort order: the shared parameters, then $15 destinationOrder (text[], the
- * ranking of first regions), $16 limit (null means every row) and $17 offset.
+ * One page of `matched`, in sort order: the shared parameters, then $16 destinationOrder (text[], the
+ * ranking of first regions), $17 limit (null means every row) and $18 offset.
  */
 function selectPage(sort: SortKey): string {
   const orderBy = Object.hasOwn(ORDER_BY, sort) ? ORDER_BY[sort] : ORDER_BY.price;
@@ -179,15 +188,15 @@ from matched m
 join tours t on t.id = m.id
 join operators o on o.id = t.operator_id
 left join lateral (
-  select s.country_id, s.region_id, array_position($15::text[], s.region_id) as rank
+  select s.country_id, s.region_id, array_position($16::text[], s.region_id) as rank
   from tour_stops s where s.tour_id = m.id order by s.position limit 1
 ) fs on true
 order by ${orderBy}
-limit $16::int offset $17::int`;
+limit $17::int offset $18::int`;
 }
 
 function noFilters(today: IsoDate): Params {
-  return [today, null, null, null, null, null, null, null, null, null, null, null, null, null];
+  return [today, null, null, null, null, null, null, null, null, null, null, null, null, null, null];
 }
 
 const nonEmpty = <T>(xs: T[] | undefined): T[] | null => (xs && xs.length > 0 ? xs : null);
@@ -214,6 +223,7 @@ function searchParams(filters: TourFilters, today: IsoDate): Params {
     int4OrNull(filters.daysMin), int4OrNull(filters.daysMax), int4OrNull(filters.priceMin), int4OrNull(filters.priceMax),
     nonEmpty(filters.operators), null,
     filters.travelFrom ?? null, filters.travelTo ?? null,
+    nonEmpty(filters.allCountryIds && [...new Set(filters.allCountryIds)]),
   ];
 }
 

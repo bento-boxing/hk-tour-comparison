@@ -8,6 +8,7 @@ import { useT } from '../lib/i18n-client';
 import { localeHref, splitLocalePath } from '../lib/locale-path';
 import { getNoSavedTours, getSavedTours, subscribeSaved } from '../lib/saved-tours';
 import { useRememberedTrip } from '../lib/remembered-trip';
+import { getNoNote, getNoSaveCount, getNote, getSaveCount, subscribeNote } from '../lib/save-note';
 import styles from './TabBar.module.css';
 
 export type Tab = 'search' | 'chain' | 'saved';
@@ -39,6 +40,31 @@ export function NoCurrentTab() {
     return () => setUnmarkers(unmarkers - 1);
   }, []);
   return null;
+}
+
+// A page whose address is the saved page's but which shows something else (a shared tour's page, task 82: the drawing
+// Mobile35TourPage marks 搜尋) names its tab with MarkTab. Browser-side, as NoCurrentTab: the server marks by the address.
+let marked: Tab | null = null;
+const markListeners = new Set<() => void>();
+const subscribeMarked = (listener: () => void) => { markListeners.add(listener); return () => { markListeners.delete(listener); }; };
+const setMarked = (tab: Tab | null) => { marked = tab; for (const listener of markListeners) listener(); };
+
+/**
+ * Rendered by a page that belongs to another tab than its address says: that tab is current while it is shown. The
+ * server's HTML already shows it so (the marker below: the bar's and the header's stylesheets draw the named tab as the
+ * current one while the page holds it, :has); once the scripts run, aria-current moves to it too.
+ */
+export function MarkTab({ tab }: { tab: Tab }) {
+  useEffect(() => {
+    setMarked(tab);
+    return () => setMarked(null);
+  }, [tab]);
+  return <span hidden data-mark-tab={tab} />;
+}
+
+/** The tab a page marked with MarkTab, if any (the header's links follow it too: SiteNav). */
+export function useMarkedTab(): Tab | null {
+  return useSyncExternalStore(subscribeMarked, () => marked, () => null);
 }
 
 /** How far (px) the page must scroll one way before the bar slides away or back, so a jitter moves nothing. */
@@ -73,10 +99,17 @@ const ICONS: Record<Tab, string> = {
 export function TabBar({ t }: { t: T }) {
   const pathname = usePathname();
   const unmarked = useSyncExternalStore(subscribeUnmarked, () => unmarkers > 0, () => false);
-  const current = unmarked ? undefined : tabFor(pathname);
+  const markedTab = useMarkedTab();
+  const current = markedTab ?? (unmarked ? undefined : tabFor(pathname));
   const barRef = useRef<HTMLElement>(null);
   const trip = useRememberedTrip();
   const saved = useSyncExternalStore(subscribeSaved, getSavedTours, getNoSavedTours);
+  // Task 82: each save makes 已收藏 flash gold and its number pop (keyed by the count of saves, so it runs again for
+  // each); while the note after saving is up, the bar stays shown, since the note points at it.
+  const saves = useSyncExternalStore(subscribeNote, getSaveCount, getNoSaveCount);
+  const noteUp = useSyncExternalStore(subscribeNote, () => getNote() !== null, () => getNoNote() !== null);
+  const noteUpRef = useRef(noteUp);
+  noteUpRef.current = noteUp;
 
   useEffect(() => {
     const bar = barRef.current;
@@ -87,7 +120,7 @@ export function TabBar({ t }: { t: T }) {
     const read = () => {
       frame = 0;
       const y = Math.max(window.scrollY, 0);
-      if (y === 0 || bar.contains(document.activeElement)) { show(true); last = y; return; }
+      if (y === 0 || noteUpRef.current || bar.contains(document.activeElement)) { show(true); last = y; return; }
       if (Math.abs(y - last) < SCROLL_STEP) return;
       show(y < last);
       last = y;
@@ -103,28 +136,35 @@ export function TabBar({ t }: { t: T }) {
     };
   }, []);
 
-  // Each page starts with the bar shown.
+  // Each page starts with the bar shown; so does a note after saving.
   useEffect(() => { barRef.current?.removeAttribute('data-hidden'); }, [pathname]);
+  useEffect(() => { if (noteUp) barRef.current?.removeAttribute('data-hidden'); }, [noteUp]);
 
-  const tab = (name: Tab, path: string, label: string, n: number) => (
+  const tab = (name: Tab, path: string, label: string, n: number) => {
+    // 已收藏 after a save: the icon and name flash gold, the number pops (CSS; nothing with reduced motion).
+    const flash = name === 'saved' && saves > 0 ? saves : 0;
+    return (
     <li className={styles.item}>
       <SiteLink
         href={localeHref(t.locale, path)}
         className={styles.tab}
         aria-current={current === name ? 'page' : undefined}
+        data-saved-tab={name === 'saved' ? '' : undefined}
+        data-tab={name}
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" className={styles.icon}><path d={ICONS[name]} /></svg>
-        <span className={styles.label}>{label}</span>
+        <svg key={`i${flash}`} viewBox="0 0 24 24" aria-hidden="true" focusable="false" className={flash ? `${styles.icon} ${styles.flash}` : styles.icon}><path d={ICONS[name]} /></svg>
+        <span key={`l${flash}`} className={flash ? `${styles.label} ${styles.flash}` : styles.label}>{label}</span>
         {n > 0 && (
           <>
-            <span className={styles.badge} aria-hidden="true">{n}</span>
+            <span key={`b${flash}`} className={flash ? `${styles.badge} ${styles.pop}` : styles.badge} aria-hidden="true">{n}</span>
             {' '}
             <span className={styles.visuallyHidden}>{t('tabs.count', { n })}</span>
           </>
         )}
       </SiteLink>
     </li>
-  );
+    );
+  };
 
   return (
     <>

@@ -1,0 +1,165 @@
+/*
+ * The pages a shared link opens (task 82: shared-view.tsx, components/SharedParts.tsx). The owner's drawings:
+ * Mobile35TourPage, Mobile41DatesClosed and Mobile42DatesOpen (a tour, phone), WideTourPage (a tour, wide),
+ * Mobile29SharedList (several tours).
+ */
+
+/* The shared list, and the page for a link with nothing listed: the saved page's heading. */
+.listHeading { margin: 0 0 4px; font-size: 28px; font-weight: 900; line-height: 1.3; }
+.listCount { margin: 0 0 12px; font-size: 15px; color: var(--text-muted); }
+.addAll { margin: 0 0 14px; }
+.addButton {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 20px;
+  border: 2px solid var(--ink); border-radius: var(--radius-card); background: var(--gold); color: var(--on-gold);
+  font: inherit; font-size: 15px; font-weight: 900; cursor: pointer;
+}
+.addButton:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.added {
+  margin: 0; padding: 10px 14px; border-radius: var(--radius-card);
+  background: var(--panel); border: 1px solid var(--line); font-size: 14px; font-weight: 700;
+}
+.gone { margin: 16px 0 8px; font-size: 14px; color: var(--text-muted); }
+.message {
+  margin: 8px 0 24px; padding: 28px 16px; border: 1px solid var(--line); border-radius: var(--radius-card);
+  background: var(--panel); text-align: center; font-size: 15px;
+}
+.messageText { margin: 0 0 6px; font-size: 16px; font-weight: 700; }
+.messageLink { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); font-weight: 700; }
+.messageLink:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* A tour's page: the way back to its destination's list. */
+.back {
+  display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 4px;
+  color: var(--ink); font-size: 15px; font-weight: 700; text-decoration: none;
+}
+.back:hover { text-decoration: underline; }
+.back:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* The tour: one panel; on the wide layout its facts and route at the left, the price and the buttons at the right. */
+.panel {
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 32px;
+  padding: 24px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface);
+}
+.about { min-width: 0; }
+.facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0 0 12px; }
+.tag {
+  padding: 2px 9px; border-radius: 4px; background: var(--c); color: var(--on-operator-light);
+  font-size: 15px; font-weight: 700; white-space: nowrap;
+}
+.tagDark { color: var(--on-operator-dark); }
+.days { font-size: 18px; font-weight: 900; white-space: nowrap; }
+.region { font-size: 16px; font-weight: 700; }
+.route { margin: 0; font-size: 30px; font-weight: 900; line-height: 1.3; }
+.stop { white-space: nowrap; }
+.arrow { font-weight: 500; color: var(--text-muted); }
+.side { flex: none; width: 300px; }
+.price { margin: 0 0 12px; font-size: 28px; font-weight: 900; line-height: 1.2; text-align: right; }
+.from { font-size: 13px; font-weight: 500; color: var(--text-muted); }
+
+.actions { display: flex; flex-direction: column; gap: 8px; }
+.go {
+  display: flex; align-items: center; justify-content: center; min-height: 46px; padding: 6px 12px;
+  border: 2px solid var(--gold); border-radius: var(--radius-card); background: var(--gold); color: var(--on-gold);
+  font-size: 15px; font-weight: 900; text-align: center; text-decoration: none;
+}
+.go:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 8px;
+  border: 1px solid var(--line-control); border-radius: var(--radius-card); background: var(--surface); color: var(--ink);
+  font: inherit; font-size: 15px; font-weight: 900; white-space: nowrap; cursor: pointer;
+}
+.button:hover { background: var(--hit); }
+.button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.button[aria-pressed='true'] { background: var(--saved-bg); border-color: var(--saved-line); }
+.button[aria-pressed='true']:hover { background: var(--saved-hover); }
+.star { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.button[aria-pressed='true'] .star { fill: var(--saved-star); }
+
+/* The sections under it: a heading with its key beside it. */
+.section { margin-top: 26px; }
+.sectionHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin: 0 0 10px; }
+.sectionTitle { margin: 0; font-size: 18px; font-weight: 900; }
+.key { font-size: 13px; color: var(--text-muted); }
+.small { margin: 10px 2px 0; font-size: 13px; color: var(--text-muted); }
+
+/*
+ * 出發日期: every date with its price, one line each (never wrapped), at most --dates-cols to a row (two on the phone layout,
+ * four on the wide one) and fewer where a column would be narrower than --dates-cell (the server's estimate of the widest
+ * cell, in em of its text: larger text, fewer columns). DepartureGrid drops it to one column should a cell still not
+ * fit. Only the first three rows (6 or 12 dates) until 顯示全部 is open.
+ */
+.grid {
+  /* --dates-pad: a cell's padding (both sides), border (both) and the gap between its date and price, as below. */
+  --dates-cols: 4; --dates-gap: 8px; --dates-pad: 38px;
+  display: grid; gap: var(--dates-gap); margin: 0; padding: 0; list-style: none; font-size: 15px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(var(--dates-cell, 10em) + var(--dates-pad), (100% - (var(--dates-cols) - 1) * var(--dates-gap)) / var(--dates-cols))), 1fr));
+}
+.dates[data-one-column] .grid { grid-template-columns: minmax(0, 1fr); }
+.cell {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px;
+  border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface);
+  white-space: nowrap; overflow: hidden;
+}
+.day { font-weight: 700; }
+.weekday { font-weight: 500; color: var(--text-muted); }
+.cellPrice { font-weight: 500; }
+.cheap { font-weight: 900; color: var(--price-down); }
+.unpriced { color: var(--text-muted); }
+
+.datesBlock:not(:has(.more[open])) .cell[data-later='wide'] { display: none; }
+.more:not([data-wide]) { display: none; }
+.moreBox {
+  display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 8px; padding: 0 12px;
+  border: 1px solid var(--line-control); border-radius: var(--radius-control); background: var(--surface); color: var(--ink);
+  font-size: 14px; font-weight: 700; text-align: center; cursor: pointer; list-style: none;
+}
+.moreBox::-webkit-details-marker { display: none; }
+.moreBox:hover { background: var(--hit); }
+.moreBox:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.moreOpenPhone, .moreOpenWide { display: none; }
+.more[open] .moreClosed { display: none; }
+.more[open] .moreOpenWide { display: inline; }
+
+/* 全部 N 個…旅行團 ›: to the similar tours' destination's page. */
+.allBox {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 12px; padding: 0 20px;
+  border: 1px solid var(--line-control); border-radius: var(--radius-control); background: var(--surface); color: var(--ink);
+  font-size: 15px; font-weight: 700; text-decoration: none;
+}
+.allBox:hover { background: var(--hit); }
+.allBox:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.visuallyHidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+
+/* The phone layout (Mobile35TourPage): one column; the panel's parts stacked, the buttons the panel's width. */
+@media (max-width: 1023px) {
+  .listHeading { font-size: 24px; }
+  .listCount { font-size: 13px; }
+  .addButton { display: flex; width: 100%; }
+  .back { font-size: 13px; margin-bottom: 0; }
+  .panel { display: block; padding: 12px 16px 16px; }
+  .facts { gap: 4px 8px; margin-bottom: 8px; }
+  .tag { padding: 1px 7px; font-size: 13px; }
+  .days { font-size: 15px; }
+  .region { font-size: 14px; font-weight: 500; color: var(--text-muted); }
+  .route { margin-bottom: 6px; font-size: 20px; line-height: 1.35; }
+  .side { width: auto; }
+  .price { margin-bottom: 14px; font-size: 24px; text-align: left; }
+  .section { margin-top: 18px; }
+  .sectionHead { justify-content: space-between; margin-bottom: 8px; }
+  .sectionTitle { font-size: 15px; }
+  .key { font-size: 12px; }
+  .small { margin-top: 8px; font-size: 12px; }
+  /* Two columns from 360px wide (the owner's three rows of two): 7px sides, 6px between date and price. */
+  .grid { --dates-cols: 2; --dates-gap: 6px; --dates-pad: 22px; font-size: 14px; }
+  .cell { min-height: 40px; padding: 0 7px; gap: 6px; }
+  .datesBlock:not(:has(.more[open])) .cell[data-later] { display: none; }
+  .more:not([data-wide]) { display: block; }
+  .more[open] .moreOpenWide { display: none; }
+  .more[open] .moreOpenPhone { display: inline; }
+  .allBox { display: flex; width: 100%; font-size: 14px; }
+}

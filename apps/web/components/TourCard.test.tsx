@@ -1267,7 +1267,8 @@ describe('收藏 (save)', () => {
     setItem.mockRestore();
     await user.click(save());
     expect(save()).toHaveTextContent(/^已收藏$/);
-    expect(status).toHaveTextContent(/^$/);
+    // Saved now: the status line says so (task 82: the note after saving is up), no longer why it failed.
+    expect(status).toHaveTextContent(/^已收藏$/);
   });
 
   it('storage full with tours already saved: they still show as saved; removing fails the same way', async () => {
