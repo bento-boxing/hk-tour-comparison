@@ -15,8 +15,6 @@ import { requestTripFocus } from '../lib/trip-undo';
 import type { ScreenData } from '../lib/search-screen';
 import { DateField, type DateChoices } from './DateField';
 import { ChainStrip } from './ChainStrip';
-import { DestinationPanels } from './DestinationPanels';
-import { DestinationSearch } from './DestinationSearch';
 import { DestinationScreen } from './DestinationScreen';
 import { FilterBar } from './FilterBar';
 import { Results } from './Results';
@@ -52,31 +50,14 @@ export function ChainStripConnected({ address, legs, departWindow, operators, to
   );
 }
 
-// The chain page's own destination pickers. DestinationConnected's wrappers rebuild the address from the raw
-// query, which would bring back dropped legs, a broken gap and junk parameters; these build it from the
-// validated address instead, like every other change on this page.
-
-/** The search box for the next leg's destination. */
-export function ChainDestinationSearchConnected({ address }: { address: ChainAddress }) {
-  const t = useT();
-  const goTo = useGoTo();
-  const select = (dest: Destination | null) => goTo(withDestination(address, dest));
-  return <DestinationSearch places={places} t={t} value={address.search.filters.destination ?? null} onSelect={select} />;
-}
-
-/** The 按國家選擇 panels for the next leg's destination. */
-export function ChainDestinationPanelsConnected({ address }: { address: ChainAddress }) {
-  const t = useT();
-  const goTo = useGoTo();
-  const select = (dest: Destination) => goTo(withDestination(address, dest));
-  return <DestinationPanels places={places} t={t} value={address.search.filters.destination ?? null} onSelect={select} />;
-}
-
 /**
- * The phone search box and its full-screen search for the next leg's destination (task 73): the search page's own
- * (components/DestinationScreen), its popular destinations given (task 75) and no counts (the site's counts are not
- * the tours that fit the trip), its placeholder as on the band; the chosen destination is shown by the chips under it
- * (task 78). It needs JavaScript, as every control on this page does.
+ * The search box for the next leg's destination (task 73; at both widths since task 83: the full-screen search on
+ * phones, a panel under the box on wide screens): the search page's own (components/DestinationScreen), its popular
+ * destinations given (task 75) and no counts (the site's counts are not the tours that fit the trip), its placeholder
+ * as on the band; the chosen destination is shown by the chips under it on phones (task 78) and the filter bar's pill
+ * on wide screens. It needs JavaScript, as every control on this page does. The chain page's own: DestinationConnected
+ * rebuilds the address from the raw query, which would bring back dropped legs, a broken gap and junk parameters; this
+ * builds it from the validated address instead, like every other change on this page.
  */
 export function ChainDestinationScreenConnected({ address, screen }: { address: ChainAddress; screen?: ScreenData }) {
   const t = useT();

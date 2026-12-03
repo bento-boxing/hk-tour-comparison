@@ -1,15 +1,14 @@
 /*
  * Mock-up Rows: the gold band under the header (home and destination pages). Its text is --on-gold. The controls on
- * it read the --band-* hooks (DestinationSearch, DestinationPanels): the search box white with an ink outline, the
- * 按國家選擇 button in the header's colours, focus rings in --on-gold (the page's own ring colour does not show on
- * gold in the dark theme). Their popovers keep the page's colours.
+ * it read the --band-* and --search-* hooks (DestinationScreen, DestinationSearch, DateField): the search box white
+ * with an ink outline, focus rings in --on-gold (the page's own ring colour does not show on gold in the dark theme).
+ * Their panels keep the page's colours.
  */
 .band {
   background: var(--gold); color: var(--on-gold);
   --band-focus: var(--on-gold);
   --search-bg: var(--band-field-bg); --search-text: var(--on-gold); --search-border: var(--on-gold);
   --search-muted: var(--band-field-muted); --search-height: 52px; --search-font: 17px;
-  --toggle-bg: var(--header-bg); --toggle-text: var(--header-text); --toggle-border: var(--header-bg);
 }
 .inner { padding-top: 28px; padding-bottom: 24px; display: flex; flex-direction: column; gap: 16px; }
 
@@ -19,15 +18,11 @@
 /* The home page's line saying what the site does: on a row of its own under the heading and its line, as they are. */
 .lede { flex-basis: 100%; margin: 0; font-size: 16px; font-weight: 500; }
 
-/* The search box with the 按國家選擇 button beside it; the button wraps below on a narrow phone. */
-/* position: relative: on phones the 按國家選擇 panel hangs off this row (DestinationPanels.module.css). */
-.searchRow { position: relative; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; }
-.searchBox { flex: 1 1 320px; max-width: 720px; }
 
 /*
  * The band's two rows of boxes (drawing W3): row 1 "where" (the destinations with the most tours, or a chosen
- * country and its regions), row 2 "when" (the seasons). Row 1's boxes are in the header's ink (as the 按國家選擇
- * button) on the gold, the name bold and its count lighter and smaller beside it; they wrap onto more lines, and a name
+ * country and its regions), row 2 "when" (the seasons). Row 1's boxes are in the header's ink (as the header
+ * itself) on the gold, the name bold and its count lighter and smaller beside it; they wrap onto more lines, and a name
  * too long for the line wraps between its words inside its box. Row 1's label is shown on phones only; here it is
  * visually hidden and still names the row (below).
  */
@@ -92,7 +87,9 @@ a.shortcut:hover, a.season:hover { text-decoration: underline; text-underline-of
 
 /*
  * Wide screens: a count's unit ('團', 'tours') and row 1's label are for screen readers only. The phone layout's parts
- * (task 73) are drawn nowhere here.
+ * (task 73) are drawn nowhere here. The destination search box (DestinationScreen) takes its row, up to 720px (task
+ * 83: where the text box and the 按國家選擇 button were), and its panel opens under it, as wide; under 1024px it is
+ * the column's width.
  */
 @media (min-width: 1024px) {
   .unit, .whereLabel {
@@ -101,12 +98,13 @@ a.shortcut:hover, a.season:hover { text-decoration: underline; text-underline-of
   }
   .shortcutList:not(:has(details[open])) > .moreOnWide { display: none; }
   .phoneOnly { display: none; }
+  .search { max-width: 720px; }
 }
 
 /*
  * Phones (task 73; the owner's drawings Mobile6Home and Mobile4Results): a compact band, its parts 10px apart: the
  * heading (20px) over its line of numbers (13px; the home page's sentence is not shown), the search box (48px:
- * components/DestinationScreen.module.css, in place of the wide search box and the 按國家選擇 button), then the boxes
+ * components/DestinationScreen.module.css: the same box as on wide screens, drawn 48px), then the boxes
  * (PhoneRows in search-band.tsx), each row on one line of equal columns: the chosen boxes (two columns), a chosen
  * country's regions (four), the seasons (three); two columns for each in English. A box is 40px tall, its name and
  * count side by side (the count's unit for screen readers only), regions in the header's ink, seasons outlined in

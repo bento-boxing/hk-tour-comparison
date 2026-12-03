@@ -61,8 +61,8 @@ const SAME_PAGE: Record<string, string[]> = {
   // The phone search screen's history entry for the same address (task 73), as the filter sheet's.
   'components/DestinationScreen.tsx': ['history.pushState('],
 };
-/** Files whose localeHref calls are meant for every language: the switch, the 404 page and the sitemap/metadata. */
-const ANY_LANGUAGE = new Set(['components/LanguageSwitch.tsx', 'app/global-not-found.tsx', 'app/sitemap.ts', 'lib/site-metadata.ts']);
+/** Files whose localeHref calls are meant for every language: the switch, the 404 page, the sitemap/metadata and /llms.txt. */
+const ANY_LANGUAGE = new Set(['components/LanguageSwitch.tsx', 'app/global-not-found.tsx', 'app/sitemap.ts', 'lib/site-metadata.ts', 'lib/llms-txt.ts']);
 const PREFIX_HOME = 'lib/locale-path.ts';
 
 function sourceFiles(): string[] {

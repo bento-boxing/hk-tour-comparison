@@ -11,7 +11,7 @@ import { placeName } from '../../lib/place-names';
 import { PhoneChips, type PhoneChip } from './search-band';
 import { loadChain, queryOf, type SearchParams } from './page-data';
 import {
-  ChainDateFieldConnected, ChainDestinationPanelsConnected, ChainDestinationScreenConnected, ChainDestinationSearchConnected, ChainFilterBarConnected, ChainResultsConnected, ChainStripConnected,
+  ChainDateFieldConnected, ChainDestinationScreenConnected, ChainFilterBarConnected, ChainResultsConnected, ChainStripConnected,
 } from '../../components/ChainConnected';
 import { TripClear, TripMemory, TripPickHead, TripSteps } from '../../components/TripPhone';
 import { ListFooter, UpdatedNote } from '../../components/ListFooter';
@@ -118,30 +118,28 @@ export async function ChainPage({ locale, searchParams }: { locale: Locale; sear
               {t('chain.nextHeading', { from: date(departWindow.from), to: date(departWindow.to) })}
             </h2>
           )}
-          <div className={`${styles.searchRow} ${styles.wideOnly}`}>
-            {/* The chain page's own pickers: they build the next address from the validated one, not the raw query. */}
-            <div className={styles.searchBox}><ChainDestinationSearchConnected address={address} /></div>
-            <ChainDestinationPanelsConnected address={address} />
-          </div>
           {/*
-            On a phone, the home band's controls (tasks 73, 77, 78): the search box that opens the full-screen search, in
-            place of both; the chosen country and region as chips; for the first tour, the 幾時出發？ field.
+            The home band's controls (tasks 73, 77, 78): the destination search box (at both widths since task 83: the
+            full-screen search on a phone, a panel under the box from 1024px); on a phone only, the chosen country and
+            region as chips and, for the first tour, the 幾時出發？ field.
           */}
-          <div className={`${styles.phoneSearch} ${styles.phoneOnly}`}>
+          <div className={styles.pickSearch}>
             <ChainDestinationScreenConnected address={address} screen={data.screen} />
             <PhoneChips t={t} chips={chainChips(t, address)} />
             {dates && ft && (
-              <ChainDateFieldConnected
-                address={address}
-                choices={{
-                  value: dates.value, months: dates.months, travel: false,
-                  // No counts here, as the popular boxes (the next tour is chosen with the trip's other filters); a
-                  // festival with no tours at all, site-wide, stays faded.
-                  festivals: dates.festivals.map(f => ({
-                    ...f, tours: null, enabled: (ft.seasons.find(s => s.window.season === f.key)?.count.tours ?? 0) > 0,
-                  })),
-                }}
-              />
+              <div className={styles.phoneOnly}>
+                <ChainDateFieldConnected
+                  address={address}
+                  choices={{
+                    value: dates.value, months: dates.months, travel: false,
+                    // No counts here, as the popular boxes (the next tour is chosen with the trip's other filters); a
+                    // festival with no tours at all, site-wide, stays faded.
+                    festivals: dates.festivals.map(f => ({
+                      ...f, tours: null, enabled: (ft.seasons.find(s => s.window.season === f.key)?.count.tours ?? 0) > 0,
+                    })),
+                  }}
+                />
+              </div>
             )}
           </div>
           <ChainFilterBarConnected

@@ -1,10 +1,11 @@
 /* Mockup Screen 2 h4: 你的行程 and 可接續的旅行團（…）. */
 .heading { margin: 0 0 10px; font-size: 17px; font-weight: 700; }
 
-/* The search box with the 按國家選擇 button beside it (outlined, off the gold band). */
-/* position: relative: on phones the 按國家選擇 panel hangs off this row (DestinationPanels.module.css). */
-.searchRow { position: relative; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin-bottom: 12px; }
-.searchBox { flex: 1 1 280px; max-width: 560px; }
+/*
+ * The next tour's destination search box (outlined, off the gold band): from 1024px alone on its row, up to 560px, its
+ * panel opening under it (task 83: where the text box and the 按國家選擇 button were). Phones: below.
+ */
+.pickSearch { max-width: 560px; margin-bottom: 12px; }
 
 /* The removal notice, the empty and full states, and the error, as quiet panels. */
 .notice {
@@ -36,9 +37,8 @@
     position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
     clip-path: inset(50%); white-space: nowrap; border: 0;
   }
-  .phoneSearch { margin: 8px 0 12px; }
   /* The search box, the chips and (the first tour) the date field, 10px apart, as on the band (task 78). */
-  .phoneSearch.phoneOnly { display: flex; flex-direction: column; gap: 10px; }
+  .pickSearch { display: flex; flex-direction: column; gap: 10px; max-width: none; margin: 8px 0 12px; }
 
   .tripArea { margin: 0 -16px 16px; padding: 14px 16px 16px; background: var(--surface); }
   .tripArea:first-child { margin-top: -16px; }

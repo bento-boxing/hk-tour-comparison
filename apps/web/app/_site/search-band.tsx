@@ -6,7 +6,7 @@ import type { SearchState } from '../../lib/search-params';
 import { formatCount } from '../../lib/format';
 import type { BandBox, BandDates, BandRows } from '../../lib/band-rows';
 import type { ScreenData } from '../../lib/search-screen';
-import { DestinationPanelsConnected, DestinationScreenConnected, DestinationSearchConnected } from '../../components/DestinationConnected';
+import { DestinationScreenConnected } from '../../components/DestinationConnected';
 import { BandDateFieldConnected } from '../../components/DateFieldConnected';
 import frame from './site-frame.module.css';
 import styles from './search-band.module.css';
@@ -21,7 +21,7 @@ export interface SearchBandProps {
   lede?: string;
   /** More under the heading: an operator's notes. */
   related?: ReactNode;
-  /** The page's search state, for the destination box and the country button; none when the tours could not be read. */
+  /** The page's search state, for the destination search box; none when the tours could not be read. */
   state?: SearchState;
   /** The two rows of boxes (lib/band-rows.ts): on the home page, a destination's and a season's; none elsewhere. */
   rows?: BandRows;
@@ -162,18 +162,21 @@ function PhoneRows({ t, rows }: { t: T; rows: BandRows }) {
 
 /**
  * The gold band under the header (mock-up Rows): the page's heading with its line of numbers, the destination search
- * box with the 按國家選擇 button, and, on the home page, a destination's page and a season's page, the two rows of boxes
- * (drawing W3): row 1 "where" (the destinations with the most tours, or a chosen country with its regions), row 2
- * "when" (the seasons with tours now). Each box chooses its destination or season and keeps the other row's choice; a
- * chosen box (white, ✕) un-chooses it. Spans the window; its content sits in the page's column.
+ * box, and, on the home page, a destination's page and a season's page, the two rows of boxes (drawing W3): row 1
+ * "where" (the destinations with the most tours, or a chosen country with its regions), row 2 "when" (the seasons with
+ * tours now). Each box chooses its destination or season and keeps the other row's choice; a chosen box (white, ✕)
+ * un-chooses it. Spans the window; its content sits in the page's column.
+ *
+ * The search box is the destination search at both widths (DestinationScreen; without JavaScript a link to the
+ * destinations directory): from 1024px it takes its row, up to 720px, and opens as a panel under itself (task 83, in
+ * place of the text box and its 按國家選擇 button); under 1024px it opens the full-screen search.
  *
  * The rows are navigation landmarks, each named by its label (row 1's visually hidden). A chosen country with more
  * regions than shown ends row 1 with a disclosure (native <details>, closed on every load) that shows the others in place.
  *
- * Phones (task 73: under 1024px the wide search row and rows are not drawn, nor the home page's sentence): a compact
- * band: the heading over its line, the search box that opens the full-screen search (DestinationScreen; without
- * JavaScript a link to the destinations directory), then the same boxes in rows of their own (PhoneRows). An operator's
- * page has no rows; its search screen gets the popular destinations without counts (`screen`).
+ * Phones (task 73: under 1024px the wide rows are not drawn, nor the home page's sentence): a compact band: the
+ * heading over its line, the search box, then the same boxes in rows of their own (PhoneRows). An operator's page has
+ * no rows; its search screen gets the popular destinations without counts (`screen`).
  */
 export function SearchBand({ t, heading, line, lede, related, state, rows, screen, dates }: SearchBandProps) {
   const more = rows?.where.moreRegions?.onWide ? rows.where.moreRegions : null;
@@ -187,13 +190,7 @@ export function SearchBand({ t, heading, line, lede, related, state, rows, scree
         </div>
         {related}
         {state && (
-          <div className={`${styles.searchRow} ${styles.wideOnly}`}>
-            <div className={styles.searchBox}><DestinationSearchConnected state={state} placeholder={t('band.placeholder')} /></div>
-            <div className={styles.panelsBox}><DestinationPanelsConnected state={state} /></div>
-          </div>
-        )}
-        {state && (
-          <div className={styles.phoneOnly}>
+          <div className={styles.search}>
             <DestinationScreenConnected state={state} screen={rows?.screen ?? screen} placeholder={t('band.placeholder')} />
           </div>
         )}

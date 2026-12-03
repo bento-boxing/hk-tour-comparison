@@ -10,6 +10,10 @@ import { places } from '@hktours/core';
 import { destinationName } from '../../lib/destinations';
 import { fullWidth, sentences } from '../../lib/text-width.test-utils';
 
+/** The band's summary line, whatever spans keep its Chinese clauses whole (task 84: KeepLaterClauses). */
+const lineText = (text: string | RegExp) => (_: string, el: Element | null) =>
+  el?.tagName === 'P' && (typeof text === 'string' ? el.textContent === text : text.test(el.textContent ?? ''));
+
 const mocks = vi.hoisted(() => ({
   requestDb: vi.fn<() => Promise<Db>>(),
   loadSearchPage: vi.fn<(db: Db, raw: Record<string, string | string[] | undefined>, today: string, locale?: string, reads?: unknown) => Promise<SearchPageData>>(),
@@ -106,7 +110,7 @@ it('the destination comes from the path: a dest in the query is ignored, and the
   await renderPage('zh-Hant', 'japan', { dest: 'korea', dmin: '5' });
   expect(mocks.loadSearchPage).toHaveBeenCalledTimes(1);
   expect(mocks.loadSearchPage.mock.calls[0][1]).toEqual({ dmin: '5', dest: 'japan' });
-  expect(screen.getByRole('combobox')).toHaveValue('日本 → 全部地區');
+  expect(screen.getByRole('button', { name: '清除目的地：日本 → 全部地區' })).toBeInTheDocument();
 });
 
 /** The band's first row ("where", named by its label) as [accessible name, address]. */
@@ -114,31 +118,37 @@ const whereRow = (label: string) =>
   within(screen.getByRole('navigation', { name: label })).getAllByRole('link').map(a => [a.getAttribute('aria-label') ?? a.textContent, a.getAttribute('href')]);
 
 it.each([
-  ['zh-Hant', '日本旅行團', '現時列出 32 個旅行團，來自 3 間旅行社。', '日本地區', [['日本 32 團，已選取，按此取消', '/'], ['關西 30 團', '/tours/japan-kansai'], ['關東 1 團', '/tours/japan-kanto']]],
-  ['zh-Hans', '日本旅行团', '目前列出 32 个旅行团，来自 3 家旅行社。', '日本地区', [['日本 32 团，已选取，按此取消', '/zh-hans'], ['关西 30 团', '/zh-hans/tours/japan-kansai'], ['关东 1 团', '/zh-hans/tours/japan-kanto']]],
-  ['en', 'Group tours to Japan', 'Listing 32 tours from 3 operators.', 'Regions of Japan', [['Japan, 32 tours, selected: press to remove', '/en'], ['Kansai 30 tours', '/en/tours/japan-kansai'], ['Kanto 1 tour', '/en/tours/japan-kanto']]],
+  ['zh-Hant', '日本旅行團', '現時列出 32 個日本旅行團，來自 3 間旅行社，團費由 HK$3,999 起。', '日本地區', [['日本 32 團，已選取，按此取消', '/'], ['關西 30 團', '/tours/japan-kansai'], ['關東 1 團', '/tours/japan-kanto']]],
+  ['zh-Hans', '日本旅行团', '目前列出 32 个日本旅行团，来自 3 家旅行社，团费 HK$3,999 起。', '日本地区', [['日本 32 团，已选取，按此取消', '/zh-hans'], ['关西 30 团', '/zh-hans/tours/japan-kansai'], ['关东 1 团', '/zh-hans/tours/japan-kanto']]],
+  ['en', 'Group tours to Japan', 'Listing 32 group tours to Japan from 3 operators, priced from HK$3,999.', 'Regions of Japan', [['Japan, 32 tours, selected: press to remove', '/en'], ['Kansai 30 tours', '/en/tours/japan-kansai'], ['Kanto 1 tour', '/en/tours/japan-kanto']]],
 ] as const)('in %s a country\'s page: its heading, the line of real counts, and the band\'s first row: the country chosen, then its regions that have tours', async (locale, heading, line, label, regions) => {
   await renderPage(locale, 'japan');
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(heading);
-  expect(screen.getByText(line)).toBeInTheDocument();
+  expect(screen.getByText(lineText(line))).toBeInTheDocument();
   expect(whereRow(label)).toEqual(regions.map(r => [...r]));
 });
 
 it.each([
-  ['zh-Hant', '日本關西旅行團', '現時列出 30 個旅行團，來自 2 間旅行社。', '日本地區', [['日本 32 團', '/tours/japan'], ['關西 30 團，已選取，按此取消', '/tours/japan'], ['關東 1 團', '/tours/japan-kanto']]],
-  ['en', 'Group tours to Kansai, Japan', 'Listing 30 tours from 2 operators.', 'Regions of Japan', [['Japan 32 tours', '/en/tours/japan'], ['Kansai, 30 tours, selected: press to remove', '/en/tours/japan'], ['Kanto 1 tour', '/en/tours/japan-kanto']]],
+  ['zh-Hant', '日本關西旅行團', '現時列出 30 個日本關西旅行團，來自 2 間旅行社，團費由 HK$4,599 起。', '日本地區', [['日本 32 團', '/tours/japan'], ['關西 30 團，已選取，按此取消', '/tours/japan'], ['關東 1 團', '/tours/japan-kanto']]],
+  ['en', 'Group tours to Kansai, Japan', 'Listing 30 group tours to Kansai, Japan from 2 operators, priced from HK$4,599.', 'Regions of Japan', [['Japan 32 tours', '/en/tours/japan'], ['Kansai, 30 tours, selected: press to remove', '/en/tours/japan'], ['Kanto 1 tour', '/en/tours/japan-kanto']]],
 ] as const)('in %s a region\'s page: its heading, its counts, and its country\'s row: the country (a way to it), the region chosen (back to the country)', async (locale, heading, line, label, boxes) => {
   await renderPage(locale, 'japan-kansai');
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(heading);
-  expect(screen.getByText(line)).toBeInTheDocument();
+  expect(screen.getByText(lineText(line))).toBeInTheDocument();
   expect(whereRow(label)).toEqual(boxes.map(b => [...b]));
+});
+
+it('once the visitor filters, the line counts what the filters leave (the list\'s total), in the server\'s HTML (task 84)', async () => {
+  await renderPage('en', 'japan', { dmin: '5', sort: 'days' });
+  expect(screen.getByText('30 tours match the chosen filters.')).toBeInTheDocument();
+  expect(screen.queryByText(/priced from/)).toBeNull();
 });
 
 it('a destination with no tours now answers as usual, with the no-tours state', async () => {
   mocks.loadSearchPage.mockImplementation(async (_db, raw) => ({ ...dataFor(raw), tours: [], total: 0 }));
   await renderPage('zh-Hant', 'japan-okinawa');
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('日本沖繩旅行團');
-  expect(screen.getByText('現時沒有列出旅行團。')).toBeInTheDocument();
+  expect(screen.getByText(lineText('現時沒有列出日本沖繩旅行團。'))).toBeInTheDocument();
   expect(screen.getByText('找不到符合條件的旅行團')).toBeInTheDocument();
   // Not one of Japan's listed regions: its own box first, chosen (a way out), then the top destinations.
   expect(whereRow('熱門目的地')[0]).toEqual(['日本沖繩 0 團，已選取，按此取消', '/']);
@@ -242,7 +252,6 @@ it.each([
   ['a destination with no tours now', 'japan-okinawa'],
   ['a country with no tours now', 'thailand'],
   ['an area region, though it has a tour', 'china-area-east'],
-  ['the only region of its country (the country\'s page lists the same tours)', 'france-france'],
 ])('%s (%s) answers, but is marked noindex', async (_, id) => {
   for (const locale of ['zh-Hant', 'zh-Hans', 'en'] as const) {
     const meta = await metadata(locale, id);
@@ -251,6 +260,18 @@ it.each([
   }
   await renderPage('zh-Hant', id);
   expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
+});
+
+it('a region standing for its whole country (france-france) is the country\'s page: its canonical, title and heading (task 83)', async () => {
+  // Visitors never reach it (next.config.ts redirects its address to /tours/france); were it asked for, it is France.
+  for (const locale of ['zh-Hant', 'zh-Hans', 'en'] as const) {
+    const [region, country] = [await metadata(locale, 'france-france'), await metadata(locale, 'france')];
+    expect(region, locale).toEqual(country);
+    expect(region.alternates?.canonical).toMatch(/\/tours\/france$/);
+    expect(region).not.toHaveProperty('robots');
+  }
+  await renderPage('zh-Hant', 'france-france');
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('法國旅行團');
 });
 
 it('when the tours cannot be read, the page is marked noindex', async () => {

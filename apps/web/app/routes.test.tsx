@@ -106,9 +106,11 @@ it('each language has its own folder, named by its address prefix, with a root l
     expect(existsSync(join(__dirname, ROOT[locale], 'not-found.tsx')), locale).toBe(true);
     expect(existsSync(join(__dirname, ROOT[locale], 'error.tsx')), locale).toBe(true);
   }
-  // No page or layout outside them: every address belongs to exactly one language.
+  // No page or layout outside them: every address belongs to exactly one language. /llms.txt (task 84) is a route of
+  // its own, in English for every reader, with no page or layout.
   const top = readdirSync(__dirname, { withFileTypes: true });
-  expect(top.filter(e => e.isDirectory()).map(e => e.name).sort()).toEqual(['(zh-hant)', '_site', 'en', 'zh-hans']);
+  expect(top.filter(e => e.isDirectory()).map(e => e.name).sort()).toEqual(['(zh-hant)', '_site', 'en', 'llms.txt', 'zh-hans']);
+  expect(readdirSync(join(__dirname, 'llms.txt'))).toEqual(['route.ts']);
   expect(top.some(e => e.name.startsWith('page.') || e.name.startsWith('layout.') || e.name.startsWith('not-found.'))).toBe(false);
 });
 

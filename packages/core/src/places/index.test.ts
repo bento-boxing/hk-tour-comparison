@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { places, buildPlacesIndex, normaliseName, groupCountries, COUNTRY_GROUPS } from './index';
+import { places, buildPlacesIndex, normaliseName, groupCountries, COUNTRY_GROUPS, isWholeCountryRegion, wholeCountryRegion } from './index';
 import { extractFallbackStops, extractStops } from '../stops';
 import { suggestRegions } from '../suggest';
 import type { PlacesData } from './index';
@@ -685,6 +685,51 @@ function groupProblems(data: { countries: { id: string; group?: unknown }[] }): 
   }
   return problems;
 }
+
+describe('a country not divided into regions (task 83)', () => {
+  const whole = places.data.countries.filter(c => wholeCountryRegion(places, c.id) !== undefined);
+  const divided = places.data.countries.filter(c => wholeCountryRegion(places, c.id) === undefined);
+
+  it('its only region stands for it: France, Singapore, Macau; never Japan, China (with its areas) or Malaysia', () => {
+    expect(wholeCountryRegion(places, 'france')?.id).toBe('france-france');
+    expect(wholeCountryRegion(places, 'singapore')?.id).toBe('singapore-singapore');
+    expect(wholeCountryRegion(places, 'macau')?.id).toBe('macau-macau');
+    for (const id of ['japan', 'china', 'malaysia', 'usa']) expect(wholeCountryRegion(places, id)).toBeUndefined();
+    expect(wholeCountryRegion(places, 'atlantis')).toBeUndefined();
+    expect(isWholeCountryRegion(places, 'france-france')).toBe(true);
+    expect(isWholeCountryRegion(places, 'japan-kansai')).toBe(false);
+    expect(isWholeCountryRegion(places, 'china-area-east')).toBe(false);
+    expect(isWholeCountryRegion(places, 'nowhere')).toBe(false);
+  });
+
+  it('today: 87 such countries, and 12 divided into regions', () => {
+    expect(whole).toHaveLength(87);
+    expect(divided.map(c => c.id)).toEqual([
+      'japan', 'korea', 'taiwan', 'thailand', 'china', 'vietnam', 'malaysia', 'usa', 'canada', 'australia', 'new-zealand', 'indonesia',
+    ]);
+  });
+
+  it('every such region carries its country\'s names and the id <country>-<country>', () => {
+    for (const country of whole) {
+      const region = wholeCountryRegion(places, country.id)!;
+      expect([region.id, region.nameZh, region.nameEn]).toEqual([`${country.id}-${country.id}`, country.nameZh, country.nameEn]);
+    }
+  });
+
+  it('a lone area region would not stand for its country, nor would one of several regions', () => {
+    const index = buildPlacesIndex({
+      countries: [{ id: 'x', nameZh: '甲', nameEn: 'X', aliases: [], group: 'europe' }, { id: 'y', nameZh: '乙', nameEn: 'Y', aliases: [], group: 'europe' }],
+      regions: [
+        { id: 'x-area', countryId: 'x', nameZh: '甲區', nameEn: 'X area', aliases: [], members: [] },
+        { id: 'y-a', countryId: 'y', nameZh: '乙一', nameEn: 'Y one', aliases: [] },
+        { id: 'y-b', countryId: 'y', nameZh: '乙二', nameEn: 'Y two', aliases: [] },
+      ],
+      cities: [],
+    });
+    expect(wholeCountryRegion(index, 'x')).toBeUndefined();
+    expect(wholeCountryRegion(index, 'y')).toBeUndefined();
+  });
+});
 
 describe('country groups', () => {
   const country = (id: string, group: string) => ({ id, nameZh: id, nameEn: id, aliases: [], group });

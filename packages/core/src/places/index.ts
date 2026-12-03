@@ -147,5 +147,23 @@ export function buildPlacesIndex(data: PlacesData, options: PlacesIndexOptions =
   };
 }
 
+/**
+ * The region standing for its whole country (task 83): the country's only region in the data, when that region is no
+ * area region (Region.members). Every stop names a region of its country, so this region holds exactly the country's
+ * tours, and for visitors the two are one place: 法國 has the one region 法國 (`france-france`), as do 新加坡, 澳門 and
+ * every other country not divided into regions. Such a region carries its country's own names (pinned by a test on
+ * the data). Undefined for a country with several regions, or none.
+ */
+export function wholeCountryRegion(index: PlacesIndex, countryId: string): Region | undefined {
+  const regions = index.regionsOf(countryId);
+  return regions.length === 1 && regions[0].members === undefined ? regions[0] : undefined;
+}
+
+/** True for the region that stands for its whole country (wholeCountryRegion): `france-france`, not `japan-kansai`. */
+export function isWholeCountryRegion(index: PlacesIndex, regionId: string): boolean {
+  const region = index.region(regionId);
+  return region !== undefined && wholeCountryRegion(index, region.countryId) === region;
+}
+
 /** The shared index: the places data, also matched in Simplified spelling (names.zh-Hans.json, task 34). */
 export const places: PlacesIndex = buildPlacesIndex(rawData as PlacesData, { simplifiedNames: zhHansNames });

@@ -1,7 +1,8 @@
 /*
- * The phone destination search (task 73, the owner's drawing Mobile2Search): the box on the page, and the full-screen
- * view it opens. Shown under 1024px only (the band and the trip page hide it from 1024px). On the gold band the box reads
- * the band's hooks (--search-*: white with an ink outline, see search-band.module.css); elsewhere the defaults.
+ * The destination search (task 73, the owner's drawing Mobile2Search): the box on the page, and the view it opens:
+ * under 1024px the full-screen view, from 1024px (task 83) a panel under the box (the last section below). On the gold
+ * band the box reads the band's hooks (--search-*: white with an ink outline, see search-band.module.css); elsewhere
+ * the defaults.
  */
 .searchBox { position: relative; }
 
@@ -40,12 +41,16 @@
   position: fixed; inset: 0;
   width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
   background: var(--page); color: var(--ink);
-  --search-height: 44px; --search-font: 16px; --screen-head: 56px;
+  --screen-head: 56px;
 }
 .screen[open] { display: flex; flex-direction: column; }
 .screen::backdrop { background: var(--page); }
-/* While it is open, the page behind does not scroll (the dialog is modal: the page is inert too). */
-:global(html):has(.screen[open]) { overflow: hidden; }
+@media (max-width: 1023px) {
+  /* The text field: 44px, 16px text (the box on the page is larger). */
+  .screen { --search-height: 44px; --search-font: 16px; }
+  /* While it is open, the page behind does not scroll (the dialog is modal: the page is inert too). */
+  :global(html):has(.screen[open]) { overflow: hidden; }
+}
 
 /* Its name for screen readers (the visible field and its choices say what it is). */
 .title {
@@ -123,4 +128,34 @@
 @media (min-width: 640px) and (max-width: 1023px) {
   .screen { max-width: 640px; margin: 0 auto; box-shadow: 0 0 0 1px var(--line), 0 12px 40px var(--shadow); }
   .screen::backdrop { background: var(--scrim); }
+}
+
+/*
+ * Wide screens (task 83): the box is drawn as the text field it opens (the band's 52px field, or the default 46px one;
+ * no search mark), and the view is a panel anchored to it, not modal: its head is the text field alone, lying exactly
+ * over the box (hidden under it, so Shift+Tab leaves the panel), and its choices a card under it, as wide as the box,
+ * in the page's colours, scrolling inside past the window's height under the box (--panel-max, set as it opens). The
+ * page behind stays visible and scrolls as ever. While there is text the suggestions take the card's place
+ * (DestinationSearch.module.css .inlineList).
+ */
+@media (min-width: 1024px) {
+  .box { min-height: var(--search-height, 46px); padding: 0 16px; font-size: var(--search-font, 15px); }
+  .icon { display: none; }
+  .searchBox:has(> .screen[open]) > .box { visibility: hidden; }
+  .screen {
+    position: absolute; top: 0; right: 0; bottom: auto; left: 0; z-index: 40;
+    width: auto; height: auto; overflow: visible; background: none;
+  }
+  .head { height: auto; padding: 0; background: none; border-bottom: 0; }
+  .back { display: none; }
+  .body {
+    margin-top: 4px; max-height: var(--panel-max, 60vh); padding: 14px 16px 16px;
+    background: var(--surface); border: 1px solid var(--line-control); border-radius: var(--radius-card);
+    box-shadow: 0 6px 18px var(--shadow);
+    /* Its scrollbar in the theme's colours (on the gold band a browser may draw a light one in the dark theme). */
+    scrollbar-color: var(--line-control) var(--surface);
+  }
+  /* Nothing in it while the suggestions show. */
+  .body:empty { display: none; }
+  .screen:lang(en) .popular { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }

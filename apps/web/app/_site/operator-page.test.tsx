@@ -116,16 +116,16 @@ it('the operator comes from the path: an op in the query cannot change it, and t
   expect(mocks.getOperatorListings).toHaveBeenCalledWith(fakeDb, '2026-11-12');
   // The heading names the path's operator, never the query's.
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('專業旅運的旅行團');
-  expect(screen.getByRole('combobox')).toHaveValue('日本 → 全部地區');
+  expect(screen.getByRole('button', { name: '清除目的地：日本 → 全部地區' })).toBeInTheDocument();
 });
 
 /** A paragraph whose whole text is `text` (its clauses may be in spans of their own). */
 const paragraph = (text: string) => (_: string, el: Element | null) => el?.tagName === 'P' && el.textContent === text;
 
 it.each([
-  ['zh-Hant', '專業旅運的旅行團', '現時列出 1,234 個旅行團。', ['本頁並非專業旅運的網站，', '本網站與專業旅運並無任何關連。'], '去專業旅運的官方網站 ↗', '的官方網站 ↗'],
-  ['zh-Hans', '專業旅運的旅行团', '目前列出 1,234 个旅行团。', ['本页并非專業旅運的网站，', '本网站与專業旅運没有任何关联。'], '去專業旅運的官方网站 ↗', '的官方网站 ↗'],
-  ['en', 'Group tours from Travel Expert', '1,234 tours listed now.', ['This is not the Travel Expert website, and this site is not affiliated with Travel Expert.'], 'Travel Expert official site ↗', 'official site ↗'],
+  ['zh-Hant', '專業旅運的旅行團', '現時列出專業旅運的 1,234 個旅行團。', ['本頁並非專業旅運的網站，', '本網站與專業旅運並無任何關連。'], '去專業旅運的官方網站 ↗', '的官方網站 ↗'],
+  ['zh-Hans', '專業旅運的旅行团', '目前列出專業旅運的 1,234 个旅行团。', ['本页并非專業旅運的网站，', '本网站与專業旅運没有任何关联。'], '去專業旅運的官方网站 ↗', '的官方网站 ↗'],
+  ['en', 'Group tours from Travel Expert', 'Listing 1,234 group tours from Travel Expert.', ['This is not the Travel Expert website, and this site is not affiliated with Travel Expert.'], 'Travel Expert official site ↗', 'official site ↗'],
 ] as const)('in %s: the band\'s heading and count, the line saying this is not the operator\'s site, and the link to it', async (locale, heading, count, clauses, official, kept) => {
   await renderPage(locale, 'texpert');
   const band = screen.getByRole('region', { name: heading });

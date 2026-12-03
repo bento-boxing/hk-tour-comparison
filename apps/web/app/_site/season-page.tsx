@@ -10,6 +10,8 @@ import { formatCount, formatDayRange, formatPrice } from '../../lib/format';
 import { SEASON_NAME_KEYS, seasonFromId, seasonPath, seasonSearchHref, type SeasonWindow } from '../../lib/seasons';
 import { breadcrumbJsonLd } from '../../lib/structured-data';
 import { FixedSeasonProvider } from '../../lib/search-address';
+import { filteredLine, hasVisitorFilters, seasonLine } from '../../lib/summary-line';
+import { KeepLaterClauses } from './keep-clauses';
 import { JsonLd } from '../../components/JsonLd';
 import { loadSeason, queryOf, type SeasonLoad, type SearchParams } from './page-data';
 import { SearchBand } from './search-band';
@@ -103,10 +105,13 @@ export async function SeasonPage({ locale, params, searchParams }: { locale: Loc
   const shown = place && own
     ? countOf(place, { all: count, destinations: own.count.destinations ?? [] })
     : place ? { tours: 0, operators: 0 } : count;
-  const dates = seasonDates(t, window);
-  const line = shown.tours > 0
-    ? t('season.count', { dates, tours: formatCount(shown.tours), operators: formatCount(shown.operators) })
-    : t('season.countNone', { dates });
+  // The quotable line (task 84): the season's (and destination's) whole list, or what the visitor's own filters leave.
+  const text = hasVisitorFilters(search.state.filters, ['dateFrom', 'dateTo', 'destination'])
+    ? filteredLine(t, search.total)
+    : seasonLine(t, {
+      name: t(SEASON_NAME_KEYS[window.season].name), year: window.year, dates: seasonDates(t, window),
+    }, place ? destinationName(place, places, t) : null, shown);
+  const line = <KeepLaterClauses text={text} locale={t.locale} />;
   const bandHeading = place
     ? t('season.headingPlace', { season: t(SEASON_NAME_KEYS[window.season].name), year: window.year, place: destinationName(place, places, t) })
     : heading;

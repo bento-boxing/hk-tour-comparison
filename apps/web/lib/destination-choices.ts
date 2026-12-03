@@ -1,9 +1,9 @@
-import { groupCountries, type Destination, type PlacesIndex } from '@hktours/core';
+import { groupCountries, wholeCountryRegion, type Destination, type PlacesIndex } from '@hktours/core';
 import type { T } from './i18n';
 import { placeName } from './place-names';
 
-// What the country pickers offer (the wide 按國家選擇 panel, components/DestinationPanels.tsx, and the phone search
-// screen's 按地區瀏覽, components/DestinationScreen.tsx): the same countries, regions and rules in both.
+// What the destination search's 按地區瀏覽 offers (components/DestinationScreen.tsx, at both widths since task 83: the
+// wide 按國家選擇 panel it replaced offered the same): its parts of the world, countries and regions, and their rules.
 
 /** Country ids never offered by default. */
 export const DEFAULT_HIDDEN_COUNTRY_IDS: readonly string[] = ['hongkong'];
@@ -14,11 +14,11 @@ export function offeredCountryGroups(places: PlacesIndex, hiddenCountryIds: read
 }
 
 /**
- * A country with one region is chosen at once, as the whole country (which the search box also offers as
- * `<country> → 全部地區`): there is no second step.
+ * A country not divided into regions (its only region stands for it: wholeCountryRegion) is chosen at once, as the
+ * whole country (which the search box also offers, by its name alone): there is no second step.
  */
 export function choosesWholeCountry(places: PlacesIndex, countryId: string): boolean {
-  return places.regionsOf(countryId).length === 1;
+  return wholeCountryRegion(places, countryId) !== undefined;
 }
 
 export interface RegionChoice { key: string; label: string; dest: Destination }

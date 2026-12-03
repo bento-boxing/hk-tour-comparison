@@ -6,6 +6,8 @@ import { PHASE_PRODUCTION_SERVER } from 'next/constants';
 // Next.js's own check of next.config.ts's routing rules (the one `next build` runs). An internal module: if this import
 // breaks after a Next.js upgrade, delete that test; a build still checks the rules.
 import { checkCustomRoutes } from 'next/dist/lib/load-custom-routes';
+import { places } from '@hktours/core';
+import { wholeCountryRedirects } from './destinations';
 import { SEARCH_QUERY_NAMES } from './search-params';
 import {
   PER_REQUEST_SEGMENT, STORED_SEARCH_PAGES, perRequestPath, perRequestPrefixes, perRequestRedirects, storedSearchRewrites,
@@ -56,6 +58,14 @@ it('next.config.ts applies the rules before Next.js looks for a page (beforeFile
   expect(rewrites).toEqual({ beforeFiles: storedSearchRewrites(), afterFiles: [], fallback: [] });
   const redirects = await settings.redirects!();
   expect(redirects).toEqual(expect.arrayContaining(perRequestRedirects()));
+  // Task 83: and each whole-country region's address to its country's page, for good.
+  expect(redirects).toEqual(expect.arrayContaining(wholeCountryRedirects(places)));
+  // … and the '/zh-hant'-prefixed address in one hop, before the '/zh-hant' rules (fix round 1).
+  const prefixed = redirects.findIndex(r => r.source === '/zh-hant/tours/france-france');
+  expect(redirects[prefixed]).toEqual({ source: '/zh-hant/tours/france-france', destination: '/tours/france', permanent: true });
+  expect(prefixed).toBeLessThan(redirects.findIndex(r => r.source === '/zh-hant/:path+'));
+  expect(redirects.some(r => r.source.startsWith('/zh-hant/en/') || r.source.startsWith('/zh-hant/zh-hans/'))).toBe(false);
+  expect(() => checkCustomRoutes(wholeCountryRedirects(places), 'redirect')).not.toThrow();
 });
 
 it('each internal address has its page in each language (the per-request copy), and each stored page its own', () => {

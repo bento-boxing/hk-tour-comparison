@@ -1,5 +1,5 @@
-import { it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, render, screen, within } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderToString } from 'react-dom/server';
 import { places, type Destination } from '@hktours/core';
@@ -225,4 +225,162 @@ it('from 1024px it is not opened from the history, and a window grown to 1024px 
     // jsdom has none of its own.
     delete (window as { matchMedia?: unknown }).matchMedia;
   }
+});
+
+it('on a phone the box says whether the screen is open (aria-expanded)', async () => {
+  renderScreen();
+  expect(box()).toHaveAttribute('aria-expanded', 'false');
+  await user.click(box());
+  expect(box()).toHaveAttribute('aria-expanded', 'true');
+  expect(box()).toHaveAttribute('aria-controls', dialog().id);
+  await user.click(within(dialog()).getByRole('button', { name: '關閉' }));
+  expect(box()).toHaveAttribute('aria-expanded', 'false');
+  await settle();
+});
+
+// Task 83: from 1024px the same view opens as a panel under the box, not modal, with no history entry.
+describe('wide screens: a panel under the box', () => {
+  let listener: (() => void) | undefined;
+  let query: { matches: boolean; addEventListener: (type: string, l: () => void) => void; removeEventListener: () => void };
+  let modal: ReturnType<typeof vi.fn>;
+  beforeEach(() => {
+    listener = undefined;
+    query = { matches: true, addEventListener: (_, l) => { listener = l; }, removeEventListener: () => {} };
+    window.matchMedia = vi.fn(() => query) as unknown as typeof window.matchMedia;
+    modal = vi.fn();
+    HTMLDialogElement.prototype.showModal = modal as unknown as () => void;
+    HTMLDialogElement.prototype.show = function show(this: HTMLDialogElement) { this.setAttribute('open', ''); };
+  });
+  afterEach(() => { delete (window as { matchMedia?: unknown }).matchMedia; });
+
+  /** The page around the box: a control before it, text, and a control after it. */
+  function renderOnPage() {
+    const t = makeT('zh-Hant');
+    return render(
+      <div>
+        <button type="button">before</button>
+        <p>text on the page</p>
+        <DestinationScreen places={places} t={t} value={null} onSelect={onSelect} screen={data} placeholder={t('band.placeholder')} fallbackHref="/tours" />
+        <button type="button">after</button>
+      </div>,
+    );
+  }
+  const field = () => within(dialog()).getByRole('combobox', { name: '輸入國家、地區或城市' });
+
+  it('pressing the box opens the panel: not modal, the field focused, no history entry; Escape closes it, focus back on the box', async () => {
+    renderOnPage();
+    expect(box()).toHaveAttribute('aria-expanded', 'false');
+    await user.click(box());
+    expect(modal).not.toHaveBeenCalled();
+    expect(dialog()).toHaveAttribute('open');
+    expect(field()).toHaveFocus();
+    expect(box()).toHaveAttribute('aria-expanded', 'true');
+    expect(window.history.state?.destinationScreen).toBeUndefined();
+    // Its choices: the same 熱門目的地 and 按地區瀏覽 as on a phone.
+    expect(within(dialog()).getByRole('region', { name: '熱門目的地' })).toBeInTheDocument();
+    expect(within(dialog()).getByRole('region', { name: '按地區瀏覽' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(box()).toHaveFocus();
+    expect(box()).toHaveAttribute('aria-expanded', 'false');
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('Tab onto the box opens it, Tab goes on through its choices, and the focus leaving it closes it', async () => {
+    renderOnPage();
+    await user.click(screen.getByRole('button', { name: 'before' }));
+    await user.tab();
+    expect(dialog()).toHaveAttribute('open');
+    expect(field()).toHaveFocus();
+    await user.tab();
+    expect(within(dialog()).getByRole('button', { name: '中國 1,463 團' })).toHaveFocus();
+    // Out of the panel: closed, the focus left where the visitor put it.
+    act(() => screen.getByRole('button', { name: 'after' }).focus());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'after' })).toHaveFocus();
+  });
+
+  it('the focus given back to the box does not open it again; a key that types does, into the field', async () => {
+    renderOnPage();
+    await user.click(box());
+    await user.keyboard('{Escape}');
+    expect(box()).toHaveFocus();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.keyboard('x');
+    expect(dialog()).toHaveAttribute('open');
+    expect(field()).toHaveFocus();
+  });
+
+  it('the focus a browser gives back to the box as the panel closes (Firefox, Chrome) does not open it again', async () => {
+    // As the browsers do: close() focuses the element focused before show(), when the focus was in the dialog.
+    HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+      if (!this.hasAttribute('open')) return;
+      this.removeAttribute('open');
+      if (this.contains(document.activeElement)) box().focus();
+      setTimeout(() => this.dispatchEvent(new Event('close')), 0);
+    };
+    renderOnPage();
+    await user.click(box());
+    await user.keyboard('{Escape}');
+    await act(() => new Promise(r => setTimeout(r, 10)));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(box()).toHaveFocus();
+    expect(box()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('returning to the window or tab, which gives the box back its focus, does not open it (task 83 fix round 1)', async () => {
+    renderOnPage();
+    await user.click(box());
+    await user.keyboard('{Escape}');
+    expect(box()).toHaveFocus();
+    // The browser re-sends focus to the box, with no element before it, as the window is returned to.
+    act(() => { box().blur(); });
+    fireEvent.focus(box(), { relatedTarget: null });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(box()).toHaveAttribute('aria-expanded', 'false');
+    // Tab from another element still opens it.
+    fireEvent.focus(box(), { relatedTarget: screen.getByRole('button', { name: 'before' }) });
+    expect(dialog()).toHaveAttribute('open');
+  });
+
+  it('a press outside closes it: on the page\'s text the focus comes back to the box, on another control it stays there', async () => {
+    renderOnPage();
+    await user.click(box());
+    await user.click(screen.getByText('text on the page'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(box()).toHaveFocus();
+    await user.click(box());
+    expect(dialog()).toHaveAttribute('open');
+    await user.click(screen.getByRole('button', { name: 'after' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'after' })).toHaveFocus();
+    // A press inside it (a part of the world) keeps it open.
+    await user.click(box());
+    await user.click(within(dialog()).getByRole('button', { name: '日本及韓國' }));
+    expect(dialog()).toHaveAttribute('open');
+  });
+
+  it('typing filters as on a phone; a choice is made at once (no history entry to go back over)', async () => {
+    renderOnPage();
+    await user.click(box());
+    await user.keyboard('大阪');
+    expect(within(dialog()).queryByRole('region', { name: '熱門目的地' })).toBeNull();
+    expect(within(within(dialog()).getByRole('listbox')).getAllByRole('option')[0]).toHaveTextContent('日本 → 關西');
+    await user.keyboard('{Enter}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith({ countryId: 'japan', regionId: 'japan-kansai' });
+    expect(window.history.state?.destinationScreen).toBeUndefined();
+  });
+
+  it('a window narrowed below 1024px closes the panel; the screen then opens full-screen and modal', async () => {
+    renderOnPage();
+    await user.click(box());
+    query.matches = false;
+    act(() => listener!());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(onSelect).not.toHaveBeenCalled();
+    await user.click(box());
+    expect(modal).toHaveBeenCalledTimes(1);
+    expect(window.history.state).toMatchObject({ destinationScreen: true });
+  });
 });

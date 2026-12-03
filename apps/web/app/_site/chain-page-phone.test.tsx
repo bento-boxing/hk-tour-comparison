@@ -412,8 +412,8 @@ it('on a phone each screen shows only its own parts; from 1024px the page is as 
   expect(trip).toMatch(/^\/\*[^]*?\*\/ \.trip, \.pick, \.clear \{ display: none; \}/);
 });
 
-// Task 73: on the choosing screen a phone has the search box that opens the full-screen search (the wide search box and
-// 按國家選擇 are drawn from 1024px only); it builds this page's addresses, as the wide pickers do.
+// Task 73: on the choosing screen a phone has the search box that opens the full-screen search (the same box opens a
+// panel from 1024px: task 83); it builds this page's addresses.
 it('the choosing screen\'s phone search box opens the full-screen search; a choice keeps the trip and the screen', async () => {
   const user = userEvent.setup();
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) { this.setAttribute('open', ''); };
@@ -425,8 +425,8 @@ it('the choosing screen\'s phone search box opens the full-screen search; a choi
   window.history.replaceState(null, '');
   await renderPage(pageFor(THREE.slice(0, 1), { screen: { popular: ['japan', 'korea', 'taiwan'], tours: null } }, true));
   const box = screen.getByRole('button', { name: '想去邊？輸入國家、地區或城市' });
-  expect(box.closest(`.${styles.phoneOnly}`)).not.toBeNull();
-  expect(screen.getByRole('button', { name: '按國家選擇' }).closest(`.${styles.wideOnly}`)).not.toBeNull();
+  expect(box.closest(`.${styles.phoneOnly}, .${styles.wideOnly}`)).toBeNull();
+  expect(screen.queryByRole('button', { name: '按國家選擇' })).toBeNull();
   await user.click(box);
   const dialog = screen.getByRole('dialog', { name: '選擇目的地' });
   // Task 75: the search page's popular destinations, without counts (the site's counts are not the tours that fit the

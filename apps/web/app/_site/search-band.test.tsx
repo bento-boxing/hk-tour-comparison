@@ -131,10 +131,15 @@ describe('phones', () => {
   it('nothing chosen (home): the search box, then the 幾時出發？ field; no destination or festival boxes (task 78: they are in their sheets)', () => {
     const { container } = renderBand('zh-Hant', {});
     expect(phoneLists(container)).toEqual([]);
-    const openers = [...container.querySelectorAll(`.${styles.phoneOnly} button[aria-haspopup="dialog"]`)].map(b => b.textContent);
+    const openers = [...container.querySelectorAll('button[aria-haspopup="dialog"]')].map(b => b.textContent);
     expect(openers).toEqual(['⌕想去邊？輸入國家、地區或城市', '幾時出發？']);
-    // The wide search row and season row are still there (hidden on phones by CSS).
-    expect(container.querySelector(`.${styles.searchRow}.${styles.wideOnly}`)).not.toBeNull();
+    // The search box is the same at both widths (task 83: no wide text box or 按國家選擇 button); the date field is the
+    // phones' own. The season row is still there (hidden on phones by CSS).
+    expect(container.querySelector(`.${styles.search} button[aria-haspopup="dialog"]`)).toHaveTextContent('想去邊？');
+    expect(container.querySelector(`.${styles.search}`)).not.toHaveClass(styles.phoneOnly);
+    expect(screen.queryByRole('button', { name: '按國家選擇' })).toBeNull();
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(dateBox(container)?.closest(`.${styles.phoneOnly}`)).not.toBeNull();
     expect(screen.getByRole('navigation', { name: '節日旅行團' })).toHaveClass(styles.wideOnly);
     expect(dateBox(container)).not.toBeNull();
   });

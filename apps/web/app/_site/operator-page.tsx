@@ -17,6 +17,7 @@ import { breadcrumbJsonLd } from '../../lib/structured-data';
 import { screenData } from '../../lib/search-screen';
 import { JsonLd } from '../../components/JsonLd';
 import { FixedOperatorProvider } from '../../lib/search-address';
+import { filteredLine, hasVisitorFilters, operatorLine } from '../../lib/summary-line';
 import { loadOperator, queryOf, type Loaded, type OperatorPageData, type SearchParams } from './page-data';
 import { SearchBand } from './search-band';
 import { SearchError, SearchList } from './search-page';
@@ -124,7 +125,8 @@ export async function OperatorPage({ locale, params, searchParams }: { locale: L
       {/* No destination shortcuts: they lead to the destinations' own pages, away from this operator. */}
       <SearchBand
         t={t} heading={heading} state={search.state}
-        line={t('operator.count', { tours: formatCount(listing.tours) })}
+        // The quotable line (task 84): the operator's whole list, or what the visitor's own filters leave.
+        line={hasVisitorFilters(search.state.filters, ['operators']) ? filteredLine(t, search.total) : operatorLine(t, name, listing.tours)}
         related={notes}
         // The phone search screen's popular destinations, without the site's counts (they are not this operator's).
         screen={screenData(search.counts, null, places)}

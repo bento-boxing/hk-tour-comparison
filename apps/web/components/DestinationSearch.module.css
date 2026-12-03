@@ -1,6 +1,7 @@
 /*
- * The destination search box and its suggestions. On the gold band it reads the band's hooks (--search-*, see
- * search-band.module.css); elsewhere (the chain page) the defaults: a surface field with an ink outline.
+ * The destination search view's text field and its suggestions (components/DestinationScreen.tsx). On the gold band
+ * the field reads the band's hooks (--search-*, see search-band.module.css); elsewhere (the trip planner) the
+ * defaults: a surface field with an ink outline.
  */
 .search { position: relative; width: 100%; }
 .field { position: relative; }
@@ -12,23 +13,7 @@
 }
 .input:focus-visible { outline: 2px solid var(--band-focus, var(--focus)); outline-offset: 2px; }
 .input::placeholder { color: var(--search-muted, var(--text-muted)); opacity: 1; }
-.withClear .input { padding-right: 72px; }
 
-.clear {
-  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
-  min-height: 36px; padding: 0 10px; border: 0; border-radius: var(--radius-control); background: none;
-  font: inherit; font-size: 14px; color: var(--search-text, var(--ink)); text-decoration: underline; cursor: pointer;
-}
-.clear:hover { text-decoration-thickness: 2px; }
-.clear:focus-visible { outline: 2px solid var(--search-text, var(--focus)); }
-
-/* The dropdown overlays the content below the bar, in the page's colours (also on the band). */
-.sugg {
-  position: absolute; top: 100%; left: 0; right: 0; z-index: 10;
-  margin: 4px 0 0; padding: 0; list-style: none;
-  background: var(--surface); color: var(--ink); border: 1px solid var(--line-control); border-radius: var(--radius-card);
-  box-shadow: 0 6px 18px var(--shadow); overflow: hidden;
-}
 .option, .none { padding: 10px 16px; font-size: 15px; border-bottom: 1px solid var(--line); }
 .option { cursor: pointer; }
 .option:last-child, .none { border-bottom: 0; }
@@ -38,8 +23,8 @@
 .none { color: var(--text-muted); }
 
 /*
- * The phone search screen's suggestions (layout 'inline', components/DestinationScreen.module.css): the whole screen
- * under its head (--screen-head), scrolling on its own, in the page's colours; each row 48px at least, to touch.
+ * The suggestions, on phones: the whole screen under its head (--screen-head), scrolling on their own, in the page's
+ * colours; each row 48px at least, to touch.
  */
 .inlineList {
   position: fixed; top: var(--screen-head, 56px); right: 0; bottom: 0; left: 0; z-index: 1;
@@ -57,4 +42,20 @@
 /* Task 74: the phone search screen is a 640px panel from 640px (DestinationScreen.module.css): its suggestions too. */
 @media (min-width: 640px) and (max-width: 1023px) {
   .inlineList { right: calc(50% - 320px); left: calc(50% - 320px); }
+}
+
+/*
+ * Wide screens (task 83): the suggestions take the place of the panel's choices under the field (the panel's card:
+ * DestinationScreen.module.css .body), as wide as the field, scrolling inside past the window's height under it
+ * (--panel-max, set as the panel opens).
+ */
+@media (min-width: 1024px) {
+  .inlineList {
+    position: absolute; top: calc(100% + 4px); right: 0; bottom: auto; left: 0; z-index: 1;
+    max-height: var(--panel-max, 60vh); padding: 4px 16px;
+    background: var(--surface); border: 1px solid var(--line-control); border-radius: var(--radius-card);
+    box-shadow: 0 6px 18px var(--shadow); scrollbar-color: var(--line-control) var(--surface);
+  }
+  .inlineList .option, .inlineList .none { min-height: 44px; padding: 10px 4px; font-size: 15px; }
+  .inlineList .option:last-child { border-bottom: 0; }
 }

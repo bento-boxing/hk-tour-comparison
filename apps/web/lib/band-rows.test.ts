@@ -247,6 +247,17 @@ describe('the chips', () => {
     expect(chips[1].name).not.toContain('中國');
   });
 
+  it('a country not divided into regions is one place: one chip and one box, whether the address names it or its region (task 83)', () => {
+    for (const dest of ['macau', 'macau-macau']) {
+      const { chips, where } = rowsOf({ dest });
+      expect(summary(chips).map(([key, tours, path]) => [key, tours, path]), dest).toEqual([['macau', 70, '/']]);
+      expect(chips.map(c => c.name)).toEqual(['澳門']);
+      expect(where.regions).toBe(false);
+      expect(where.boxes.filter(b => b.name === '澳門')).toHaveLength(1);
+      expect(where.boxes.some(b => b.key === 'macau-macau')).toBe(false);
+    }
+  });
+
   it('a season alone: no chip (task 78: the date field shows it)', () => {
     expect(chipsOf({ from: christmas.from, to: christmas.to })).toEqual([]);
   });

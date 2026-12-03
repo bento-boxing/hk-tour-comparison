@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import type { Destination, PlacesIndex } from '@hktours/core';
 import type { T } from '../lib/i18n';
 import { formatCount } from '../lib/format';
@@ -21,6 +21,18 @@ const HISTORY_KEY = 'destinationScreen';
 
 const onScreenEntry = () => (window.history.state as Record<string, unknown> | null)?.[HISTORY_KEY] === true;
 
+/** True from 1024px (the wide layout), where the search opens as a panel under the box. */
+const isWide = () => window.matchMedia?.(WIDE_MEDIA).matches === true;
+
+/** How the search is open: the phone's full-screen modal view, or the wide layout's panel under the box (task 83). */
+type OpenAs = 'screen' | 'panel';
+
+/** The panel's least height for its choices (px), however little of the window is left under the box. */
+const PANEL_MIN_PX = 240;
+
+/** A press on one of these gives it the focus: a press outside the panel on one leaves the focus there. */
+const FOCUSABLE = 'a[href], button, input, select, textarea, summary, [tabindex]';
+
 export interface DestinationScreenProps {
   places: PlacesIndex; t: T;
   value: Destination | null;
@@ -38,33 +50,48 @@ export interface DestinationScreenProps {
 }
 
 /**
- * The phone destination search (task 73, the owner's drawing Mobile2Search): on a phone the page shows a search box
- * that opens a full-screen view: the text field at the top (focused, with ← to close), then 熱門目的地 (today's top
- * eight, with their counts where the page has them) and 按地區瀏覽 (the parts of the world, each opening its
- * countries, a country opening its regions: the 按國家選擇 panel's choices and rules, lib/destination-choices.ts).
- * Typing replaces them with the suggestions, as the wide search box gives them. Choosing goes where those controls go
- * (onSelect).
+ * The destination search (task 73, the owner's drawing Mobile2Search): a search box that opens the text field, then
+ * 熱門目的地 (today's top eight, with their counts where the page has them) and 按地區瀏覽 (the parts of the world, each
+ * opening its countries, a country opening its regions: lib/destination-choices.ts). Typing replaces them with the
+ * suggestions. Choosing goes where the page's controls go (onSelect). One component at both widths (task 83): only
+ * how the view is shown differs.
  *
- * The view is a modal dialog (the browser's own: focus moves in and stays in, the page behind is inert, Escape
- * closes it) over the whole window, and the page behind does not scroll. Opening it adds a history entry for the same
- * address, so the browser's Back (a phone's back gesture) closes it; closing it any other way goes back over that
- * entry, and only then does a choice navigate (one navigation, and the entry is never left behind). It is not in the
- * address: a shared link never opens it. The text field is focused in the press itself, so a phone shows its keyboard.
- * Focus returns to the box when it closes.
+ * Phones (under 1024px): the view is a modal dialog (the browser's own: focus moves in and stays in, the page behind
+ * is inert, Escape closes it) over the whole window, with ← to close it, and the page behind does not scroll. Opening
+ * it adds a history entry for the same address, so the browser's Back (a phone's back gesture) closes it; closing it
+ * any other way goes back over that entry, and only then does a choice navigate (one navigation, and the entry is
+ * never left behind). It is not in the address: a shared link never opens it. The text field is focused in the press
+ * itself, so a phone shows its keyboard.
+ *
+ * Wide screens (task 83, in place of the old text box and its 按國家選擇 popover): the same dialog, not modal, as a
+ * panel anchored to the box: its text field lies exactly over the box (drawn as a text field) and its choices hang
+ * under it, as wide as the box, scrolling inside when taller than the window under the box; the page behind stays as
+ * it is, unscrolled, and can still be used. It opens when the box is pressed or takes the focus from another element (Tab),
+ * or when a key that types (or ↓) is pressed on it, that key going into the field. Escape closes it; so does a press
+ * anywhere outside it, or the focus leaving it (Tab past its last choice, Shift+Tab before its field). No history entry.
+ *
+ * The box says whether the view is open (aria-expanded). Focus returns to the box when the view closes, unless the
+ * visitor has moved it elsewhere (Tab, or a press on another control).
  *
  * Without JavaScript (and until the page runs) the box is a link to the destinations directory (fallbackHref), where
  * every destination is a link.
  */
 export function DestinationScreen({ places, t, value, onSelect, screen, placeholder, fallbackHref }: DestinationScreenProps) {
   const id = SCREEN_ID;
+  const rootRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const boxRef = useRef<HTMLButtonElement>(null);
   const pending = useRef<{ dest: Destination | null } | null>(null);
   const waitingForBack = useRef(false);
+  // Whether the view, closing, gives the focus back to the box (not when the visitor has moved it elsewhere).
+  const refocus = useRef(true);
+  // Set while the focus is given back to the box, which then does not open the panel again.
+  const quietFocus = useRef(false);
   const selectRef = useRef(onSelect);
   useEffect(() => { selectRef.current = onSelect; });
 
   const [hydrated, setHydrated] = useState(false);
+  const [openAs, setOpenAs] = useState<OpenAs | null>(null);
   // A fresh text field for each opening (counted at each closing, so the next one is already there to focus).
   const [round, setRound] = useState(0);
   const [text, setText] = useState('');
@@ -72,6 +99,21 @@ export function DestinationScreen({ places, t, value, onSelect, screen, placehol
   const [country, setCountry] = useState<string | null>(null);
 
   useEffect(() => { setHydrated(true); }, []);
+
+  const focusBox = () => {
+    quietFocus.current = true;
+    boxRef.current?.focus({ preventScroll: true });
+    quietFocus.current = false;
+  };
+
+  // Closes the open view. The browser itself gives the focus back to the box as the dialog closes (when it was in the
+  // dialog): that focus must not open the panel again.
+  const closeView = () => {
+    const dialog = dialogRef.current;
+    if (!dialog?.open) return;
+    quietFocus.current = true;
+    try { dialog.close(); } finally { quietFocus.current = false; }
+  };
 
   useEffect(() => {
     if (!hydrated) return;
@@ -82,46 +124,95 @@ export function DestinationScreen({ places, t, value, onSelect, screen, placehol
       pending.current = null;
       if (next) selectRef.current(next.dest);
     };
-    // From 1024px the box is not drawn, and the screen is not opened (nor left open, unseen, over a page it makes inert:
-    // a phone turned sideways closes it).
+    // From 1024px the full-screen view is not opened (nor left open, unseen, over a page it makes inert: a phone turned
+    // sideways closes it); below it, the panel is closed. Either way a change of layout closes the open view.
     const wide = window.matchMedia?.(WIDE_MEDIA);
-    const openFromHistory = () => { if (!dialog.open && !wide?.matches) dialog.showModal(); };
+    const openFromHistory = () => {
+      if (!dialog.open && !wide?.matches) { dialog.showModal(); setOpenAs('screen'); }
+    };
     // Reloaded on the screen's entry: open it again.
     if (onScreenEntry()) openFromHistory();
     const onPopState = () => {
       // After every other listener of this event: Next.js restores the page it went back to, and only then may the
       // choice's address be pushed (the filter sheet does the same).
       if (waitingForBack.current) { waitingForBack.current = false; setTimeout(finish, 0); return; }
-      if (onScreenEntry()) openFromHistory(); else if (dialog.open) dialog.close();
+      if (onScreenEntry()) openFromHistory(); else closeView();
     };
     window.addEventListener('popstate', onPopState);
-    const onWide = () => { if (wide?.matches && dialog.open) dialog.close(); };
-    wide?.addEventListener?.('change', onWide);
+    const onLayout = () => closeView();
+    wide?.addEventListener?.('change', onLayout);
     return () => {
       window.removeEventListener('popstate', onPopState);
-      wide?.removeEventListener?.('change', onWide);
+      wide?.removeEventListener?.('change', onLayout);
     };
   }, [hydrated]);
+
+  // The panel (wide) closes on Escape, on a press outside it, and when the focus leaves it.
+  useEffect(() => {
+    if (openAs !== 'panel') return;
+    const dialog = dialogRef.current;
+    const root = rootRef.current;
+    if (!dialog || !root) return;
+    const outside = (target: EventTarget | null) => target instanceof Node && !root.contains(target);
+    const onKeyDown = (e: KeyboardEvent) => {
+      // Keys pressed while an input method is composing belong to it (Escape cancels the composition).
+      if (e.key !== 'Escape' || e.isComposing || !dialog.open) return;
+      e.preventDefault();
+      closeView();
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      if (!outside(e.target) || !dialog.open) return;
+      refocus.current = false;
+      closeView();
+      // A press on another control gives it the focus. A press anywhere else takes the focus off the page as it ends:
+      // the box takes it back after that.
+      if (!(e.target instanceof Element && e.target.closest(FOCUSABLE))) setTimeout(focusBox, 0);
+    };
+    const onFocusIn = (e: FocusEvent) => {
+      if (!outside(e.target) || !dialog.open) return;
+      refocus.current = false;
+      closeView();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('focusin', onFocusIn);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('focusin', onFocusIn);
+    };
+  }, [openAs]);
 
   const openScreen = () => {
     const dialog = dialogRef.current;
     if (!dialog || dialog.open) return;
+    refocus.current = true;
+    if (isWide()) {
+      // The panel: its choices fill the window under the box at most (never less than PANEL_MIN_PX), then scroll.
+      const below = window.innerHeight - (boxRef.current?.getBoundingClientRect().bottom ?? 0) - 24;
+      dialog.style.setProperty('--panel-max', `${Math.max(PANEL_MIN_PX, Math.round(below))}px`);
+      dialog.show();
+      setOpenAs('panel');
+      dialog.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
+      return;
+    }
     if (!onScreenEntry()) window.history.pushState({ ...(window.history.state as object | null), [HISTORY_KEY]: true }, '');
     dialog.showModal();
+    setOpenAs('screen');
     const body = dialog.querySelector<HTMLElement>('[data-screen-body]');
     if (body) body.scrollTop = 0;
     // In the press itself, so a phone shows its keyboard.
     dialog.querySelector<HTMLInputElement>('input')?.focus();
   };
 
-  const closeScreen = () => dialogRef.current?.close();
-
   const onClose = () => {
+    setOpenAs(null);
     setRound(r => r + 1);
     setText('');
     setPart(null);
     setCountry(null);
-    boxRef.current?.focus({ preventScroll: true });
+    if (refocus.current) focusBox();
+    refocus.current = true;
     if (onScreenEntry()) { waitingForBack.current = true; window.history.back(); } else {
       const next = pending.current;
       pending.current = null;
@@ -131,7 +222,21 @@ export function DestinationScreen({ places, t, value, onSelect, screen, placehol
 
   const choose = (dest: Destination) => {
     pending.current = { dest };
-    closeScreen();
+    closeView();
+  };
+
+  // Wide: the box opens the panel when it takes the focus from another element of the page (Tab): not when the
+  // browser gives it back the focus it kept as the window or tab is returned to (no element before it then), as
+  // after Escape or a choice; a press opens it through onClick. Given the focus while the panel is open (Shift+Tab from
+  // the field, in a browser that lets the box under the panel take it) it closes the panel instead.
+  const onBoxFocus = (e: ReactFocusEvent<HTMLButtonElement>) => {
+    if (quietFocus.current || !isWide()) return;
+    if (dialogRef.current?.open) { refocus.current = false; closeView(); } else if (e.relatedTarget instanceof Element) openScreen();
+  };
+  // Wide: a key that types, or ↓, opens the panel; the typed key goes into the field, focused in this keydown.
+  const onBoxKeyDown = (e: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (!isWide() || dialogRef.current?.open || e.nativeEvent.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); openScreen(); } else if (e.key.length === 1 && e.key !== ' ') openScreen();
   };
 
   const tours = screen?.tours ?? null;
@@ -139,7 +244,8 @@ export function DestinationScreen({ places, t, value, onSelect, screen, placehol
   const isCurrent = (dest: Destination) =>
     value !== null && value.countryId === dest.countryId && value.regionId === dest.regionId ? 'true' : undefined;
 
-  // The box keeps its placeholder: the chosen destination is shown, and cleared, by the chips under it (tasks 77, 78).
+  // The box keeps its placeholder: the chosen destination is shown, and cleared, by the chips under it on phones (tasks
+  // 77, 78), and on wide screens by the band's chosen box and the filter bar's pill.
   const boxContent = (
     <>
       <span className={styles.icon} aria-hidden="true">⌕</span>
@@ -148,7 +254,15 @@ export function DestinationScreen({ places, t, value, onSelect, screen, placehol
   );
   let box: ReactNode;
   if (hydrated) {
-    box = <button ref={boxRef} type="button" className={styles.box} aria-haspopup="dialog" onClick={openScreen}>{boxContent}</button>;
+    box = (
+      <button
+        ref={boxRef} type="button" className={styles.box} aria-haspopup="dialog" aria-expanded={openAs !== null}
+        aria-controls={openAs !== null ? `${id}-dialog` : undefined}
+        onClick={openScreen} onFocus={onBoxFocus} onKeyDown={onBoxKeyDown}
+      >
+        {boxContent}
+      </button>
+    );
   } else if (fallbackHref !== undefined) {
     box = <SiteLink className={styles.box} href={fallbackHref}>{boxContent}</SiteLink>;
   } else {
@@ -160,19 +274,21 @@ export function DestinationScreen({ places, t, value, onSelect, screen, placehol
   const blank = text.trim() === '';
 
   return (
-    <div className={styles.searchBox}>
+    <div ref={rootRef} className={styles.searchBox}>
       {box}
       {hydrated && (
-        <dialog ref={dialogRef} className={styles.screen} aria-labelledby={titleId} onClose={onClose}>
+        // tabIndex -1: the dialog itself is no stop of its own for Tab (Firefox makes an open one one).
+        <dialog ref={dialogRef} id={`${id}-dialog`} tabIndex={-1} className={styles.screen} aria-labelledby={titleId} onClose={onClose}>
           <h2 id={titleId} className={styles.title}>{t('screen.title')}</h2>
           <div className={styles.head}>
-            <button type="button" className={styles.back} aria-label={t('screen.close')} onClick={closeScreen}>
+            <button type="button" className={styles.back} aria-label={t('screen.close')} onClick={closeView}>
               <span aria-hidden="true">←</span>
             </button>
             <div className={styles.field}>
               <DestinationSearch
-                key={round} layout="inline" places={places} t={t} value={null} placeholder={t('dest.placeholder')}
-                onSelect={dest => { if (dest) choose(dest); }} onTextChange={setText}
+                // Over the box (wide), the box's own words, so nothing moves as the panel opens.
+                key={round} places={places} t={t} placeholder={openAs === 'panel' ? placeholder : t('dest.placeholder')}
+                onSelect={choose} onTextChange={setText}
               />
             </div>
           </div>

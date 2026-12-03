@@ -13,7 +13,11 @@ import { SearchView } from './search-page';
 
 type Params = Promise<{ id: string }>;
 
-/** The destination the path names; a real 404 (not-found.tsx in the page's language) for anything else. */
+/**
+ * The destination the path names; a real 404 (not-found.tsx in the page's language) for anything else. A region
+ * standing for its whole country names the country (destinationFromId); its address is redirected there before any
+ * page runs (next.config.ts, task 83), so its own page is never shown.
+ */
 async function destinationOf(params: Params): Promise<Destination> {
   const destination = destinationFromId((await params).id, places);
   if (!destination) notFound();
@@ -40,8 +44,8 @@ export function destinationDescription(t: T, place: string, count: ListedCount |
 /**
  * Titled with the destination's name in the page's language ('日本旅行團比較') and described with its facts
  * (destinationDescription); canonical: this language's address of the destination without the query string; the
- * page in the other languages as alternates. Marked noindex when the destination has no page of its own for search engines (no tours now, an area region, the
- * only region of its country: lib/destinations.ts isListed) or when its tours could not be read.
+ * page in the other languages as alternates. Marked noindex when the destination has no page of its own for search
+ * engines (no tours now, an area region: lib/destinations.ts isListed) or when its tours could not be read.
  */
 export async function destinationPageMetadata(locale: Locale, params: Params, searchParams: Promise<SearchParams>): Promise<Metadata> {
   const destination = await destinationOf(params);

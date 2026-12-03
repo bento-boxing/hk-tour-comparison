@@ -107,8 +107,19 @@ const zh = {
   'season.heading': '{year} {season}旅行團', // the page's <h1>: '2026 聖誕旅行團'
   'season.headingPlace': '{year} {season}{place}旅行團', // with a destination chosen: '2026 聖誕日本旅行團'
   'season.title': '{season}旅行團 {year} 比較', // its <title>, before ' | 跟邊團'
-  'season.count': '{dates}出發。現時列出 {tours} 個旅行團，來自 {operators} 間旅行社。', // beside the <h1>, before any other filter
-  'season.countNone': '{dates}出發。現時沒有列出旅行團。',
+  'summary.dest': '現時列出 {tours} 個{place}旅行團，來自 {operators} 間旅行社，團費由 {price} 起。', // beside a destination's <h1>, its whole list (task 84)
+  'summary.destNoPrice': '現時列出 {tours} 個{place}旅行團，來自 {operators} 間旅行社。',
+  'summary.destNone': '現時沒有列出{place}旅行團。',
+  'summary.season': '{year}年{dates}出發的{season}旅行團：現時列出 {tours} 個，來自 {operators} 間旅行社，團費由 {price} 起。', // beside a season's <h1>
+  'summary.seasonNoPrice': '{year}年{dates}出發的{season}旅行團：現時列出 {tours} 個，來自 {operators} 間旅行社。',
+  'summary.seasonNone': '{year}年{dates}出發的{season}旅行團：現時沒有列出。',
+  'summary.seasonPlace': '{year}年{dates}出發的{season}{place}旅行團：現時列出 {tours} 個，來自 {operators} 間旅行社，團費由 {price} 起。',
+  'summary.seasonPlaceNoPrice': '{year}年{dates}出發的{season}{place}旅行團：現時列出 {tours} 個，來自 {operators} 間旅行社。',
+  'summary.seasonPlaceNone': '{year}年{dates}出發的{season}{place}旅行團：現時沒有列出。',
+  'summary.operator': '現時列出{operator}的 {tours} 個旅行團。', // beside an operator's <h1>
+  'summary.operatorNone': '現時沒有列出{operator}的旅行團。',
+  'summary.filtered': '符合所選條件的旅行團有 {tours} 個。', // in place of the line once the visitor filters the list
+  'summary.filteredNone': '沒有旅行團符合所選條件。',
   'season.description': '{year}年{season}旅行團：{dates}出發，比較香港 {operators} 間旅行社的 {tours} 個旅行團，團費由 {price} 起。報名請到旅行社自己的網站。',
   'season.descriptionNone': '{year}年{season}旅行團：{dates}出發，比較香港多間旅行社的旅行團。報名請到旅行社自己的網站。',
   'tours.seasons': '節日旅行團', // the destinations index's row of links to the season pages with tours now
@@ -120,7 +131,6 @@ const zh = {
   'operator.descriptionNoPlaces': '跟邊團是旅行團比較網站，並非{operator}官方網站。現時列出{operator}的 {tours} 個旅行團。',
   'operator.descriptionNone': '跟邊團是旅行團比較網站，並非{operator}官方網站。現時沒有列出{operator}的旅行團。',
   'operator.heading': '{operator}的旅行團', // the page's <h1>, on the gold band
-  'operator.count': '現時列出 {tours} 個旅行團。', // beside the <h1>, before any filter
   'operator.notOfficial': '本頁並非{operator}的網站，本網站與{operator}並無任何關連。', // under the <h1>
   'operator.official': '去{operator}的官方網站 ↗', // the link to the operator's own home page
   'operator.none': '現時沒有列出{operator}的旅行團。', // the page of an operator listing no tours now, under the band
@@ -162,10 +172,7 @@ const zh = {
   'dest.placeholder': '輸入國家、地區或城市',
   'dest.none': '沒有相符地區',
   'dest.includes': '包括 {cities}',
-  'dest.clear': '清除',
-  'dest.byCountry': '按國家選擇',
   'dest.allRegions': '全部地區', // must equal ALL_REGIONS_LABEL in @hktours/core (pinned by a test)
-  'dest.back': '← 返回',
   // Task 73: the phone search screen (drawing Mobile2Search): its name, its ← button's name, and the parts of the world.
   'screen.title': '選擇目的地',
   'screen.close': '關閉',

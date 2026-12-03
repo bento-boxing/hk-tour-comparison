@@ -6,6 +6,7 @@ import type { Db, TourCardData } from '@hktours/db/read';
 import styles from './chain-page.module.css';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { WIDE_MEDIA } from '../../lib/breakpoints';
 import { I18nProvider } from '../../lib/i18n-client';
 import { resolveChain } from '../../lib/chain';
 import { makeT } from '../../lib/i18n';
@@ -129,7 +130,7 @@ it('loads the page from the address and lays it out: strip, then the next-leg he
   const gapMin = screen.getByRole('textbox', { name: '最少' });
   const placeholder = screen.getByText('可出發日：12/24 – 12/26');
   const heading = screen.getByRole('heading', { name: '可接續的旅行團（12/24 – 12/26 出發）' });
-  const search = screen.getByRole('combobox', { name: '輸入國家、地區或城市' });
+  const search = screen.getByRole('button', { name: '想去邊？輸入國家、地區或城市' });
   const exclude = screen.getByRole('button', { name: '排除：日本' });
   const count = screen.getByText('第 1–24 個，共 30 個旅行團');
   const cards = tourRows();
@@ -262,25 +263,46 @@ const arrived = (filters: ChainPageData['address']['search']['filters']): ChainP
   ...data, droppedCount: 1, address: { chain, search: { filters, sort: 'price', page: 2 } },
 });
 
-it('choosing a destination in the search box keeps only the resolved legs and the clean gap, and goes back to page 1', async () => {
+/**
+ * A wide window (task 83): the destination search opens as a panel under its box, not modal, with no history entry.
+ * jsdom has the dialog element but not its methods: they open and close it as the browser would.
+ */
+function wideWindow() {
+  window.matchMedia = ((query: string) => ({
+    matches: query === WIDE_MEDIA, media: query, addEventListener: () => {}, removeEventListener: () => {},
+  })) as unknown as typeof window.matchMedia;
+  HTMLDialogElement.prototype.show = function show(this: HTMLDialogElement) { this.setAttribute('open', ''); };
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    if (!this.hasAttribute('open')) return;
+    this.removeAttribute('open');
+    this.dispatchEvent(new Event('close'));
+  };
+}
+afterEach(() => { delete (window as { matchMedia?: unknown }).matchMedia; });
+
+it('choosing a destination in the search panel keeps only the resolved legs and the clean gap, and goes back to page 1', async () => {
+  wideWindow();
   mocks.query.value = BROKEN;
   mocks.loadChainPage.mockResolvedValue(arrived({ excludeCountryIds: ['japan'] }));
   await renderPage(Object.fromEntries(new URLSearchParams(BROKEN)));
   const user = userEvent.setup();
-  await user.type(screen.getByRole('combobox', { name: '輸入國家、地區或城市' }), '大阪');
-  await user.keyboard('{Enter}');
+  await user.click(screen.getByRole('button', { name: '想去邊？輸入國家、地區或城市' }));
+  await user.keyboard('大阪{Enter}');
   expect(mocks.push).toHaveBeenCalledTimes(1);
   expect(mocks.push).toHaveBeenCalledWith('/chain?legs=egl%3AKIX5%402026-12-18&gap=1-3&dest=japan-kansai&ex=japan', { scroll: false });
 });
 
-it('choosing a destination in the country panels does the same', async () => {
+it('choosing a destination under 按地區瀏覽 in the panel does the same', async () => {
+  wideWindow();
   mocks.query.value = BROKEN;
   mocks.loadChainPage.mockResolvedValue(arrived({ excludeCountryIds: ['japan'] }));
   await renderPage(Object.fromEntries(new URLSearchParams(BROKEN)));
   const user = userEvent.setup();
-  await user.click(screen.getByRole('button', { name: '按國家選擇' }));
-  await user.click(screen.getByRole('button', { name: '韓國' }));
-  await user.click(screen.getByRole('button', { name: '全部地區' }));
+  await user.click(screen.getByRole('button', { name: '想去邊？輸入國家、地區或城市' }));
+  const panel = screen.getByRole('dialog', { name: '選擇目的地' });
+  await user.click(within(panel).getByRole('button', { name: '日本及韓國' }));
+  await user.click(within(panel).getByRole('button', { name: '韓國' }));
+  await user.click(within(panel).getByRole('button', { name: '全部地區' }));
   expect(mocks.push).toHaveBeenCalledTimes(1);
   expect(mocks.push).toHaveBeenCalledWith('/chain?legs=egl%3AKIX5%402026-12-18&gap=1-3&dest=korea&ex=japan', { scroll: false });
 });
@@ -290,7 +312,8 @@ it('clearing the destination removes only it, keeping the resolved legs and clea
   mocks.loadChainPage.mockResolvedValue(arrived({ destination: { countryId: 'korea', regionId: null }, excludeCountryIds: ['japan'] }));
   await renderPage(Object.fromEntries(new URLSearchParams(mocks.query.value)));
   const user = userEvent.setup();
-  await user.click(screen.getByRole('button', { name: '清除' }));
+  // From 1024px the filter bar's pill shows and clears it (task 83: the search box keeps its placeholder).
+  await user.click(screen.getByRole('button', { name: '清除目的地：韓國 → 全部地區' }));
   expect(mocks.push).toHaveBeenCalledTimes(1);
   expect(mocks.push).toHaveBeenCalledWith('/chain?legs=egl%3AKIX5%402026-12-18&gap=1-3&ex=japan', { scroll: false });
 });
@@ -314,16 +337,17 @@ it('the filter bar offers filterOperators; the strip and rows look operators up 
   expect(within(dialog).getAllByRole('checkbox').map(box => box.parentElement?.textContent)).toEqual(['捷旅', '專業旅運']);
 });
 
-// The 按國家選擇 panel hangs off the search row on phones (DestinationPanels.module.css), so the button must sit
-// inside that row and the row must be positioned.
-it('the 按國家選擇 button sits in the positioned search row, with the search box', async () => {
+// Task 83: one destination search box at both widths (up to 560px from 1024px); no 按國家選擇 button.
+it('the next tour\'s destination is chosen with one search box at both widths, and no 按國家選擇 button', async () => {
   mocks.loadChainPage.mockResolvedValue(data);
-  await renderPage({});
-  const row = screen.getByRole('button', { name: '按國家選擇' }).closest(`.${styles.searchRow}`);
-  expect(row).not.toBeNull();
-  expect(row).toContainElement(screen.getByRole('combobox', { name: '輸入國家、地區或城市' }));
+  const { container } = await renderPage({});
+  const boxes = container.querySelectorAll(`.${styles.pickSearch} button[aria-haspopup="dialog"]`);
+  expect([...boxes].map(b => b.textContent)).toEqual(['⌕想去邊？輸入國家、地區或城市']);
+  expect(boxes[0].closest(`.${styles.phoneOnly}, .${styles.wideOnly}`)).toBeNull();
+  expect(screen.queryByRole('button', { name: '按國家選擇' })).toBeNull();
+  expect(screen.queryByRole('combobox')).toBeNull();
   const css = readFileSync(join(__dirname, 'chain-page.module.css'), 'utf8').replace(/\s+/g, ' ');
-  expect(css).toMatch(/\.searchRow \{[^}]*position: relative;/);
+  expect(css).toContain('.pickSearch { max-width: 560px; margin-bottom: 12px; }');
 });
 
 const languages = {

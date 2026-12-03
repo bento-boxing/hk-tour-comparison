@@ -1,11 +1,11 @@
 import { it, expect } from 'vitest';
-import { places } from '@hktours/core';
+import { isWholeCountryRegion, places } from '@hktours/core';
 import type { DestinationCounts } from '@hktours/db/read';
 import { makeT } from './i18n';
 import { retiredRegion } from './place-names';
 import {
   countOf, destinationDirectory, destinationFromId, destinationId, destinationIndex, destinationName, destinationPath, isArea,
-  isListed, isOnlyRegion, listedDestinations, topDestinations, SHORTCUT_COUNT, type IndexCountry,
+  isListed, isOnlyRegion, listedDestinations, topDestinations, wholeCountryRedirects, SHORTCUT_COUNT, type IndexCountry,
 } from './destinations';
 
 const japan = { countryId: 'japan', regionId: null };
@@ -55,11 +55,47 @@ it('every country and region has an address /tours/<id>, and the id reads back a
   ];
   for (const d of all) {
     expect(destinationPath(d)).toMatch(/^\/tours\/[a-z0-9]+(-[a-z0-9]+)*$/);
-    expect(destinationFromId(destinationId(d), places)).toEqual(d);
+    // A region standing for its whole country reads back as the country (task 83): the two are one place.
+    const whole = d.regionId !== null && isWholeCountryRegion(places, d.regionId);
+    expect(destinationFromId(destinationId(d), places)).toEqual(whole ? { countryId: d.countryId, regionId: null } : d);
   }
-  expect(new Set(all.map(destinationId)).size).toBe(all.length); // no country shares an id with a region
+  // No country shares an id with a region, except a region standing for its whole country, which has the country's.
+  const own = all.filter(d => d.regionId === null || !isWholeCountryRegion(places, d.regionId));
+  expect(new Set(all.map(destinationId)).size).toBe(own.length);
   expect(destinationPath(null)).toBe('/');
   expect(destinationPath(undefined)).toBe('/');
+});
+
+it('a region standing for its whole country names the country: France, Singapore, never Kansai (task 83)', () => {
+  expect(destinationFromId('france-france', places)).toEqual(france);
+  expect(destinationFromId('singapore-singapore', places)).toEqual({ countryId: 'singapore', regionId: null });
+  expect(destinationFromId('japan-kansai', places)).toEqual(kansai);
+  expect(destinationFromId('china-area-east', places)).toEqual(east); // an area region stays as it is
+});
+
+it('a destination given as a whole-country region has its country\'s id and page; Kansai and 華東 keep theirs (task 83 fix round 1)', () => {
+  expect(destinationId(franceOnly)).toBe('france');
+  expect(destinationPath(franceOnly)).toBe('/tours/france');
+  expect(destinationPath(kansai)).toBe('/tours/japan-kansai');
+  expect(destinationPath(east)).toBe('/tours/china-area-east');
+  expect(destinationPath(france)).toBe('/tours/france');
+});
+
+it('each whole-country region\'s address redirects for good to its country\'s, in each language (task 83)', () => {
+  const rules = wholeCountryRedirects(places);
+  const whole = places.data.regions.filter(r => isWholeCountryRegion(places, r.id));
+  expect(whole).toHaveLength(87);
+  expect(rules).toHaveLength(87 * 3);
+  expect(rules).toContainEqual({ source: '/tours/france-france', destination: '/tours/france', permanent: true });
+  expect(rules).toContainEqual({ source: '/zh-hans/tours/france-france', destination: '/zh-hans/tours/france', permanent: true });
+  expect(rules).toContainEqual({ source: '/en/tours/north-macedonia-north-macedonia', destination: '/en/tours/north-macedonia', permanent: true });
+  // Never a region of a divided country, nor an area region.
+  expect(rules.some(r => /japan|china-|kansai|korea/.test(r.source))).toBe(false);
+  // Each rule's source names the region and its destination the same destination, as the page would read them.
+  for (const rule of rules) {
+    const [, id] = /\/tours\/([a-z0-9-]+)$/.exec(rule.source)!;
+    expect(rule.destination).toBe(rule.source.replace(`/tours/${id}`, `/tours/${destinationId(destinationFromId(id, places)!)}`));
+  }
 });
 
 it('an area region and the only region of a country are told apart', () => {

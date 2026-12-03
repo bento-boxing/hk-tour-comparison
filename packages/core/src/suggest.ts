@@ -1,4 +1,4 @@
-import { normaliseName } from './places/index';
+import { normaliseName, wholeCountryRegion } from './places/index';
 import type { City, Country, PlacesIndex, Region } from './places/index';
 import { zhHansName } from './places/zh-hans';
 import searchAliasesEn from './places/search-aliases.en.json';
@@ -63,8 +63,9 @@ function matching<T extends Place>(items: T[], test: NameTest, byWord = false): 
  * Turns a search-bar query into `Country → Region` suggestions, best matches first:
  * exact city, region, country; then prefix city, region, country; then substring city, region.
  * A country reached by an exact city or region match also gets its 全部地區 row, after its last such row.
- * A country with exactly one region never gets a region row: its single row is 全部地區 (with `via` when a
- * city matched), so 新加坡 reads `新加坡 → 全部地區`, not `新加坡 → 新加坡`.
+ * A country not divided into regions (its only region stands for it: wholeCountryRegion) never gets a region row:
+ * its single row is the whole country (with `via` when a city matched), so 新加坡 is offered once, never also as the
+ * region 新加坡. The website labels that row with the country's name alone (task 83).
  * Traditional and Simplified Chinese names, aliases, English names and English search aliases all match,
  * and an English name also matches by prefix from any of its words ('korea' → South Korea). Labels are always
  * Traditional Chinese (the website builds its own labels in the visitor's language from `destination`).
@@ -81,14 +82,14 @@ export function suggestRegions(query: string, index: PlacesIndex, limit = 8): Su
     seen.add(key);
     results.push(s);
   };
-  // A country with one region gets its 全部地區 row instead: the two would find the same tours. An area region (華東,
-  // 東北; Region.members) is never a row of its own (task 40 fix round 1, review I1): it holds only the few tours whose
-  // only place it is, so a match on its name offers the provinces it covers instead.
+  // A country whose only region stands for it gets its whole-country row instead: the two are one place. An area
+  // region (華東, 東北; Region.members) is never a row of its own (task 40 fix round 1, review I1): it holds only the few
+  // tours whose only place it is, so a match on its name offers the provinces it covers instead.
   const addRegion = (region: Region | undefined, via: string | null = null) => {
     if (region?.members !== undefined) return region.members.forEach(id => addRegion(index.region(id), via));
     const country = region && index.country(region.countryId);
     if (!region || !country) return;
-    if (index.regionsOf(country.id).length === 1) return add(allRegionsRow(country, via));
+    if (wholeCountryRegion(index, country.id) === region) return add(allRegionsRow(country, via));
     add({ destination: { countryId: country.id, regionId: region.id }, label: `${country.nameZh} → ${region.nameZh}`, via });
   };
   const addCity = (city: City) => addRegion(index.region(city.regionId), city.nameZh);

@@ -1,35 +1,31 @@
 'use client';
 
-import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { suggestRegions, type Destination, type PlacesIndex, type Suggestion } from '@hktours/core';
+import { useId, useMemo, useState, type KeyboardEvent } from 'react';
+import { suggestRegions, wholeCountryRegion, type Destination, type PlacesIndex, type Suggestion } from '@hktours/core';
 import type { T } from '../lib/i18n';
 import { placeName } from '../lib/place-names';
 import styles from './DestinationSearch.module.css';
 
 export interface DestinationSearchProps {
   places: PlacesIndex; t: T;
-  value: Destination | null;
-  onSelect: (dest: Destination | null) => void;
+  /** A suggestion chosen. */
+  onSelect: (dest: Destination) => void;
   /** The box's placeholder; dest.placeholder by default. Its accessible name is always dest.placeholder. */
   placeholder?: string;
-  /**
-   * 'inline' (the phone search screen, task 73): the suggestions are a list in the flow under the box, shown while
-   * there is text (also after the box loses focus, so they can be scrolled on a touch screen), and Escape is left to
-   * the screen (it closes it). 'popover' (the default): a dropdown over the page while the box has focus.
-   */
-  layout?: 'popover' | 'inline';
-  /** Told each time the text changes (the screen shows its other choices while there is none). */
+  /** Told each time the text changes (the search view shows its other choices while there is none). */
   onTextChange?: (text: string) => void;
 }
 
 /**
- * '日本 → 關西', or '日本 → 全部地區' when regionId is null, in `t`'s language ('Japan → Kansai'). Every
- * suggestion row and the chosen destination are labelled this way.
+ * '日本 → 關西', or '日本 → 全部地區' when regionId is null, in `t`'s language ('Japan → Kansai'); a country not divided
+ * into regions by its name alone ('法國', never '法國 → 全部地區' nor '法國 → 法國': wholeCountryRegion, task 83). Every
+ * suggestion row and the filter bar's destination pill are labelled this way.
  */
 export function destinationLabel(dest: Destination, places: PlacesIndex, t: T): string {
   const country = places.country(dest.countryId);
   const region = dest.regionId === null ? undefined : places.region(dest.regionId);
   const countryText = country ? placeName(country, t.locale) : dest.countryId;
+  if (wholeCountryRegion(places, dest.countryId) !== undefined) return countryText;
   const regionText = dest.regionId === null ? t('dest.allRegions') : region ? placeName(region, t.locale) : dest.regionId;
   return `${countryText} → ${regionText}`;
 }
@@ -45,61 +41,39 @@ function hintCities(s: Suggestion, places: PlacesIndex, t: T): string[] {
   return ordered.slice(0, HINT_CITY_COUNT).map(c => placeName(c, t.locale));
 }
 
-const keyOf = (dest: Destination | null) => (dest ? `${dest.countryId}:${dest.regionId ?? ''}` : '');
+const keyOf = (dest: Destination) => `${dest.countryId}:${dest.regionId ?? ''}`;
 
 /**
- * The destination search bar (mockup `.search` / `.sugg`): a WAI-ARIA combobox whose listbox offers
- * `Country → Region` suggestions. Only choosing an option (or clearing) calls onSelect.
+ * The destination search view's text field (components/DestinationScreen.tsx, at both widths since task 83): a WAI-ARIA
+ * combobox whose listbox offers `Country → Region` suggestions, in the view's flow under the field, while there is
+ * text (also after the field loses focus, so they can be scrolled on a touch screen). Only choosing an option calls
+ * onSelect. Escape is left to the view (it closes it).
  */
-export function DestinationSearch({ places, t, value, onSelect, placeholder, layout = 'popover', onTextChange }: DestinationSearchProps) {
-  const inline = layout === 'inline';
+export function DestinationSearch({ places, t, onSelect, placeholder, onTextChange }: DestinationSearchProps) {
   const id = useId();
   const listboxId = `${id}-listbox`;
   const optionId = (i: number) => `${id}-option-${i}`;
-  const inputRef = useRef<HTMLInputElement>(null);
 
-  const [text, setText] = useState(() => (value ? destinationLabel(value, places, t) : ''));
-  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
   const [active, setActive] = useState(-1); // highlighted option; -1 for none
-
-  // A new value from outside (panels, filter bar, address), or a new language, replaces the text.
-  const shown = `${t.locale}|${keyOf(value)}`;
-  const [shownKey, setShownKey] = useState(shown);
-  if (shownKey !== shown) {
-    setShownKey(shown);
-    setText(value ? destinationLabel(value, places, t) : '');
-    setOpen(false);
-    setActive(-1);
-  }
 
   const suggestions = useMemo(() => suggestRegions(text, places), [text, places]);
   const blank = text.trim() === '';
-  // Inline, the list is there whenever there is text to suggest for.
-  const shownOpen = inline ? !blank : open;
-  const listOpen = shownOpen && suggestions.length > 0;
-  const noMatch = shownOpen && !blank && suggestions.length === 0;
+  // The list is there whenever there is text to suggest for.
+  const listOpen = !blank && suggestions.length > 0;
+  const noMatch = !blank && suggestions.length === 0;
   // The row Enter would pick: shown as the hit row (as in the mockup) and marked aria-selected.
   const enterTarget = active >= 0 ? active : 0;
-
-  const close = () => { setOpen(false); setActive(-1); };
 
   const choose = (s: Suggestion) => {
     onSelect(s.destination);
     setText(destinationLabel(s.destination, places, t));
-    close();
-  };
-
-  const clear = () => {
-    onSelect(null);
-    setText('');
-    close();
-    inputRef.current?.focus();
+    setActive(-1);
   };
 
   const move = (step: 1 | -1) => {
     const n = suggestions.length;
     if (n === 0) return;
-    setOpen(true);
     setActive(a => (a < 0 ? (step === 1 ? 0 : n - 1) : (a + step + n) % n));
   };
 
@@ -111,21 +85,17 @@ export function DestinationSearch({ places, t, value, onSelect, placeholder, lay
       case 'ArrowDown': e.preventDefault(); move(1); break;
       case 'ArrowUp': e.preventDefault(); move(-1); break;
       case 'Enter':
-        if (!shownOpen) return;
+        if (blank) return;
         e.preventDefault();
         if (suggestions.length > 0) choose(suggestions[enterTarget]);
-        break;
-      case 'Escape':
-        if (open && !inline) { e.preventDefault(); close(); }
         break;
     }
   };
 
   return (
     <div className={styles.search}>
-      <div className={value ? `${styles.field} ${styles.withClear}` : styles.field}>
+      <div className={styles.field}>
         <input
-          ref={inputRef}
           className={styles.input}
           type="text"
           role="combobox"
@@ -137,16 +107,13 @@ export function DestinationSearch({ places, t, value, onSelect, placeholder, lay
           autoComplete="off"
           placeholder={placeholder ?? t('dest.placeholder')}
           value={text}
-          onChange={e => { setText(e.target.value); setOpen(true); setActive(-1); onTextChange?.(e.target.value); }}
+          onChange={e => { setText(e.target.value); setActive(-1); onTextChange?.(e.target.value); }}
           onKeyDown={onKeyDown}
-          onBlur={inline ? () => setActive(-1) : close}
+          onBlur={() => setActive(-1)}
         />
-        {value && (
-          <button type="button" className={styles.clear} onClick={clear}>{t('dest.clear')}</button>
-        )}
       </div>
       {listOpen && (
-        <ul id={listboxId} role="listbox" aria-label={t('dest.placeholder')} className={inline ? styles.inlineList : styles.sugg}>
+        <ul id={listboxId} role="listbox" aria-label={t('dest.placeholder')} className={styles.inlineList}>
           {suggestions.map((s, i) => {
             const cities = hintCities(s, places, t);
             return (
@@ -156,7 +123,7 @@ export function DestinationSearch({ places, t, value, onSelect, placeholder, lay
                 role="option"
                 aria-selected={i === enterTarget}
                 className={i === enterTarget ? `${styles.option} ${styles.hit}` : styles.option}
-                // Keep focus in the input so the click lands before blur closes the list.
+                // Keep focus in the input so the click lands before blur clears the highlight.
                 onMouseDown={e => e.preventDefault()}
                 onMouseMove={() => setActive(i)}
                 onClick={() => choose(s)}
@@ -171,7 +138,7 @@ export function DestinationSearch({ places, t, value, onSelect, placeholder, lay
         </ul>
       )}
       {/* Always present so screen readers announce the message when it appears. */}
-      <div role="status" className={noMatch ? (inline ? styles.inlineList : styles.sugg) : undefined}>
+      <div role="status" className={noMatch ? styles.inlineList : undefined}>
         {noMatch && <div className={styles.none}>{t('dest.none')}</div>}
       </div>
     </div>

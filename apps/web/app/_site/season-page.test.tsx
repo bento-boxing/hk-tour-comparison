@@ -12,6 +12,10 @@ import { LUNAR_NEW_YEAR_LAST_YEAR, SEASON_IDS, seasonWindow, type SeasonId, type
 import { fullWidth, sentences } from '../../lib/text-width.test-utils';
 import { resetBrowserTodayCache, setBrowserTodayClockForTests } from '../../lib/browser-today';
 
+/** The band's summary line, whatever spans keep its Chinese clauses whole (task 84: KeepLaterClauses). */
+const lineText = (text: string | RegExp) => (_: string, el: Element | null) =>
+  el?.tagName === 'P' && (typeof text === 'string' ? el.textContent === text : text.test(el.textContent ?? ''));
+
 const mocks = vi.hoisted(() => ({
   requestDb: vi.fn<() => Promise<Db>>(),
   loadSearchPage: vi.fn<(db: Db, raw: Record<string, string | string[] | undefined>, today: string, locale?: string, reads?: unknown) => Promise<SearchPageData>>(),
@@ -111,7 +115,7 @@ it('the departure window comes from the path and today: a from or to in the quer
     [fakeDb, '2026-11-22', Array.from({ length: 12 }, (_, i) => monthWindow('2026-11-22', i))],
   ]);
   // The band's search box shows the destination from the query.
-  expect(screen.getByRole('combobox')).toHaveValue('日本 → 全部地區');
+  expect(screen.getByRole('button', { name: '清除目的地：日本 → 全部地區' })).toBeInTheDocument();
 });
 
 /** The season's window on 22 November 2026 (this test's today). */
@@ -120,18 +124,22 @@ function seasonWindowNow(id: SeasonId): SeasonWindow {
 }
 
 it.each([
-  ['zh-Hant', 'christmas', '2026 聖誕旅行團', '12月19日至27日出發。現時列出 157 個旅行團，來自 5 間旅行社。'],
-  ['zh-Hans', 'christmas', '2026 圣诞旅行团', '12月19日至27日出发。目前列出 157 个旅行团，来自 5 家旅行社。'],
-  ['en', 'christmas', 'Christmas 2026 group tours', 'Departing 19 to 27 Dec. Listing 157 tours from 5 operators.'],
-  ['zh-Hant', 'lunar-new-year', '2027 農曆新年旅行團', '2月3日至10日出發。現時列出 1 個旅行團，來自 1 間旅行社。'],
-  ['zh-Hans', 'lunar-new-year', '2027 农历新年旅行团', '2月3日至10日出发。目前列出 1 个旅行团，来自 1 家旅行社。'],
-  ['en', 'lunar-new-year', 'Lunar New Year 2027 group tours', 'Departing 3 to 10 Feb. Listing 1 tour from 1 operator.'],
-  ['zh-Hant', 'easter', '2027 復活節旅行團', '3月24日至30日出發。現時沒有列出旅行團。'],
-  ['en', 'easter', 'Easter 2027 group tours', 'Departing 24 to 30 Mar. No tours are listed right now.'],
-] as const)('in %s, %s: the heading with the year, and the line with its days and its own count before any other filter', async (locale, id, heading, line) => {
-  await renderPage(locale, id, { dmin: '30' });
+  ['zh-Hant', 'christmas', '2026 聖誕旅行團', '2026年12月19日至27日出發的聖誕旅行團：現時列出 157 個，來自 5 間旅行社，團費由 HK$3,999 起。'],
+  ['zh-Hans', 'christmas', '2026 圣诞旅行团', '2026年12月19日至27日出发的圣诞旅行团：目前列出 157 个，来自 5 家旅行社，团费 HK$3,999 起。'],
+  ['en', 'christmas', 'Christmas 2026 group tours', 'Listing 157 Christmas 2026 group tours departing 19 to 27 Dec, from 5 operators, priced from HK$3,999.'],
+  ['zh-Hant', 'lunar-new-year', '2027 農曆新年旅行團', '2027年2月3日至10日出發的農曆新年旅行團：現時列出 1 個，來自 1 間旅行社，團費由 HK$5,280 起。'],
+  ['zh-Hans', 'lunar-new-year', '2027 农历新年旅行团', '2027年2月3日至10日出发的农历新年旅行团：目前列出 1 个，来自 1 家旅行社，团费 HK$5,280 起。'],
+  ['en', 'lunar-new-year', 'Lunar New Year 2027 group tours', 'Listing 1 Lunar New Year 2027 group tour departing 3 to 10 Feb, from 1 operator, priced from HK$5,280.'],
+  ['zh-Hant', 'easter', '2027 復活節旅行團', '2027年3月24日至30日出發的復活節旅行團：現時沒有列出。'],
+  ['en', 'easter', 'Easter 2027 group tours', 'No Easter 2027 group tours departing 24 to 30 Mar are listed right now.'],
+] as const)('in %s, %s: the heading with the year, and the line: one sentence with its days, count and lowest price (task 84)', async (locale, id, heading, line) => {
+  const { unmount } = await renderPage(locale, id);
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(heading);
-  expect(screen.getByText(line)).toBeInTheDocument();
+  expect(screen.getByText(lineText(line))).toBeInTheDocument();
+  unmount();
+  // A filter of the visitor's own: the line counts what it leaves (the list's total, 30 here).
+  await renderPage(locale, id, { dmin: '30' });
+  expect(screen.getByText(/^(符合所選條件的旅行團有 30 個。|符合所选条件的旅行团有 30 个。|30 tours match the chosen filters\.)$/)).toBeInTheDocument();
   // No destination shortcuts: they would lead away from the season.
   expect(screen.queryByRole('navigation', { name: /旅行團最多|最多的目的地|most tours/ })).not.toBeInTheDocument();
 });
@@ -175,7 +183,7 @@ describe('the clock (Hong Kong\'s today, injected)', () => {
     mocks.loadSearchPage.mockImplementation(async (_db, raw) => ({ ...dataFor(raw), tours: [], total: 0 }));
     await renderPage('zh-Hant', 'christmas');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('2027 聖誕旅行團');
-    expect(screen.getByText('12月19日至27日出發。現時沒有列出旅行團。')).toBeInTheDocument();
+    expect(screen.getByText(lineText('2027年12月19日至27日出發的聖誕旅行團：現時沒有列出。'))).toBeInTheDocument();
     expect(screen.getByText('找不到符合條件的旅行團')).toBeInTheDocument();
     const meta = await metadata('zh-Hant', 'christmas');
     expect(meta.robots).toEqual({ index: false });
@@ -325,9 +333,12 @@ describe('the band\'s rows on a season\'s page (task 69, drawing W3)', () => {
   });
 
   it('with a destination chosen: the heading and line name and count the combination; un-choosing either keeps the other, and the other filters', async () => {
+    const { unmount } = await renderPage('zh-Hant', 'christmas', { dest: 'japan', sort: 'days' });
+    expect(screen.getByText(lineText('2026年12月19日至27日出發的聖誕日本旅行團：現時列出 20 個，來自 2 間旅行社。'))).toBeInTheDocument();
+    unmount();
     await renderPage('zh-Hant', 'christmas', { dest: 'japan', dmin: '5', sort: 'days', page: '3' });
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('2026 聖誕日本旅行團');
-    expect(screen.getByText('12月19日至27日出發。現時列出 20 個旅行團，來自 2 間旅行社。')).toBeInTheDocument();
+    expect(screen.getByText('符合所選條件的旅行團有 30 個。')).toBeInTheDocument();
     expect(row('節日旅行團')[0]).toEqual(['聖誕 20 團，已選取，按此取消', '/tours/japan?dmin=5&sort=days']);
     // Japan has no region pages in these counts: its box chosen first (pressing it keeps the season).
     expect(row('熱門目的地')[0]).toEqual(['日本 20 團，已選取，按此取消', '/seasons/christmas?dmin=5&sort=days']);

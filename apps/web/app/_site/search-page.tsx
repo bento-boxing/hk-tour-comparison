@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Metadata } from 'next';
 import { permanentRedirect } from 'next/navigation';
 import { places, type Destination, type IsoDate } from '@hktours/core';
@@ -10,6 +11,8 @@ import type { ListedCount } from '@hktours/db/read';
 import { countOf, destinationName, destinationPath } from '../../lib/destinations';
 import { bandDates, bandRows } from '../../lib/band-rows';
 import { formatCount, headlineCount } from '../../lib/format';
+import { destinationLine, filteredLine, hasVisitorFilters } from '../../lib/summary-line';
+import { KeepLaterClauses } from './keep-clauses';
 import { FilterBarConnected } from '../../components/FilterBarConnected';
 import { ResultsConnected } from '../../components/ResultsConnected';
 import { ListFooter, UpdatedNote } from '../../components/ListFooter';
@@ -121,8 +124,12 @@ export function SearchView({ t, destination, load }: { t: T; destination: Destin
   const { all } = counts;
   const listed = destination ? countOf(destination, counts) : all;
   const rows = bandRows(t, state, counts, load.data.seasons);
-  const [heading, line] = place !== null
-    ? [t('dest.heading', { place }), listed.tours > 0 ? t('dest.count', { tours: formatCount(listed.tours), operators: formatCount(listed.operators) }) : t('dest.countNone')]
+  // A destination's quotable line (task 84): its whole list with the lowest price from the counts read, or what the
+  // visitor's own filters leave.
+  const destLine = place === null ? null
+    : hasVisitorFilters(state.filters, ['destination']) ? filteredLine(t, load.data.total) : destinationLine(t, place, listed);
+  const [heading, line]: [string, ReactNode] = place !== null && destLine !== null
+    ? [t('dest.heading', { place }), <KeepLaterClauses locale={t.locale} text={destLine} />]
     : all.tours > 0
       ? [t('band.headline', { n: headlineCount(all.operators, t.locale), count: all.operators }), t('band.subline', { tours: formatCount(all.tours) })]
       : [t('home.heading'), t('dest.countNone')];

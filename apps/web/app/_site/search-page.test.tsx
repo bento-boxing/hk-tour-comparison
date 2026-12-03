@@ -13,6 +13,10 @@ import type { SearchPageData } from '../../lib/search-page-data';
 import type { DestinationCounts } from '@hktours/db/read';
 import { fullWidth, sentences } from '../../lib/text-width.test-utils';
 
+/** The band's summary line, whatever spans keep its Chinese clauses whole (task 84: KeepLaterClauses). */
+const lineText = (text: string | RegExp) => (_: string, el: Element | null) =>
+  el?.tagName === 'P' && (typeof text === 'string' ? el.textContent === text : text.test(el.textContent ?? ''));
+
 /** The tour rows of the list (an ARIA table): the rows with cells, not its visually hidden header row. */
 const tourRows = () => screen.queryAllByRole('row').filter(row => within(row).queryAllByRole('cell').length > 0);
 /** The one tour row on the page. */
@@ -115,12 +119,11 @@ it('loads the page from the address and lays it out top to bottom', async () => 
   expect(raw).toEqual({ dest: 'japan-kansai', sort: 'days' });
   expect(isIsoDate(today)).toBe(true);
 
-  // The band (heading, search box, country button, shortcuts), the filter row, the rows, then under them the
-  // rows-per-page choice, the count and the pager.
+  // The band (heading, search box, shortcuts), the filter row, the rows, then under them the rows-per-page choice, the
+  // count and the pager. The search box keeps its placeholder (task 83: the chosen box and the pill show the place).
   const heading = screen.getByRole('heading', { level: 1 });
-  const search = screen.getByRole('combobox', { name: '輸入國家、地區或城市' });
-  expect(search).toHaveValue('日本 → 關西');
-  const panels = screen.getByRole('button', { name: '按國家選擇' });
+  const search = screen.getByRole('button', { name: '想去邊？輸入國家、地區或城市' });
+  expect(screen.queryByRole('button', { name: '按國家選擇' })).toBeNull();
   const shortcuts = screen.getByRole('navigation', { name: '日本地區' });
   const destPill = screen.getByRole('button', { name: '清除目的地：日本 → 關西' });
   const sortPill = screen.getByRole('button', { name: '排序：天數 短→長' });
@@ -129,7 +132,7 @@ it('loads the page from the address and lays it out top to bottom', async () => 
   const count = screen.getByText('第 1–24 個，共 30 個旅行團');
   const next = screen.getByRole('link', { name: '下一頁' });
   // Then when the data was last updated (no operator in this data has run: no line). See ListFooter's tests.
-  const inOrder = [heading, search, panels, shortcuts, destPill, sortPill, card, sizes, count, next];
+  const inOrder = [heading, search, shortcuts, destPill, sortPill, card, sizes, count, next];
   for (let i = 1; i < inOrder.length; i++) {
     expect(inOrder[i - 1].compareDocumentPosition(inOrder[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   }
@@ -140,13 +143,13 @@ it('loads the page from the address and lays it out top to bottom', async () => 
 });
 
 it.each([
-  ['en', 'Japan → Kansai', 'Clear destination: Japan → Kansai', '1–24 of 30 tours', 'Next', 'EGL Tours', 'Osaka', '/en/tours/japan-kansai'],
-  ['zh-Hans', '日本 → 关西', '清除目的地：日本 → 关西', '第 1–24 个，共 30 个旅行团', '下一页', '東瀛遊', '大阪', '/zh-hans/tours/japan-kansai'],
-] as const)('in %s, the server text, the client text and the place names all follow the page\'s language', async (locale, dest, destPill, count, next, operator, city, home) => {
+  ['en', 'Where to? Enter a country, region or city', 'Clear destination: Japan → Kansai', '1–24 of 30 tours', 'Next', 'EGL Tours', 'Osaka', '/en/tours/japan-kansai'],
+  ['zh-Hans', '想去哪里？输入国家、地区或城市', '清除目的地：日本 → 关西', '第 1–24 个，共 30 个旅行团', '下一页', '東瀛遊', '大阪', '/zh-hans/tours/japan-kansai'],
+] as const)('in %s, the server text, the client text and the place names all follow the page\'s language', async (locale, box, destPill, count, next, operator, city, home) => {
   mocks.requestDb.mockResolvedValue(fakeDb);
   mocks.loadSearchPage.mockResolvedValue(data);
   const { container } = await renderPage({ dest: 'japan-kansai', sort: 'days' }, locale);
-  expect(screen.getByRole('combobox')).toHaveValue(dest);
+  expect(screen.getByRole('button', { name: box })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: destPill })).toBeInTheDocument();
   expect(screen.getByText(count)).toBeInTheDocument();
   // The Pager: server text, and its link in the page's language.
@@ -236,17 +239,16 @@ it('the filter bar offers filterOperators; the rows look operators up in the ful
   expect(within(dialog).getAllByRole('checkbox').map(box => box.parentElement?.textContent)).toEqual(['捷旅']);
 });
 
-// The 按國家選擇 panel hangs off the search row on phones (DestinationPanels.module.css), so the button must sit
-// inside that row and the row must be positioned.
-it('the 按國家選擇 button sits in the positioned search row, with the search box', async () => {
+// Task 83: one destination search box at both widths, taking its row (up to 720px) from 1024px; no 按國家選擇 button.
+it('the band has one destination search box at both widths, and no 按國家選擇 button', async () => {
   mocks.requestDb.mockResolvedValue(fakeDb);
   mocks.loadSearchPage.mockResolvedValue(data);
-  await renderPage({});
-  const row = screen.getByRole('button', { name: '按國家選擇' }).closest(`.${band.searchRow}`);
-  expect(row).not.toBeNull();
-  expect(row).toContainElement(screen.getByRole('combobox', { name: '輸入國家、地區或城市' }));
-  const css = readFileSync(join(__dirname, 'search-band.module.css'), 'utf8').replace(/\s+/g, ' ');
-  expect(css).toMatch(/\.searchRow \{[^}]*position: relative;/);
+  const { container } = await renderPage({});
+  const boxes = container.querySelectorAll(`.${band.search} button[aria-haspopup="dialog"]`);
+  expect(boxes).toHaveLength(1);
+  expect(boxes[0].closest(`.${band.phoneOnly}, .${band.wideOnly}`)).toBeNull();
+  expect(screen.queryByRole('button', { name: '按國家選擇' })).toBeNull();
+  expect(bandRules()['(min-width: 1024px)']['.search']).toEqual({ 'max-width': '720px' });
 });
 
 /** search-band.module.css's rules: { media: { selector: declarations } } ('' outside any @media). */
@@ -281,7 +283,7 @@ it('the band\'s shortcuts are boxes (ink, the name bold, its count lighter and s
     expect(link.querySelector(`.${band.count}`)).not.toBeNull();
   }
   const rules = bandRules();
-  // The header's ink and text, as the band's 按國家選擇 button (lib/theme.test.ts checks both themes' contrast).
+  // The header's ink and text (lib/theme.test.ts checks both themes' contrast).
   expect(rules['']['.shortcut']).toMatchObject({
     background: 'var(--header-bg)', color: 'var(--header-text)', 'border-radius': '6px', 'font-weight': '700',
     'text-decoration': 'none', 'min-height': '32px',
@@ -431,15 +433,16 @@ it.each([
   await renderPage({}, locale);
   // 3 operators and 40 tours: counts.all, from the read the page already makes.
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(heading);
-  expect(screen.getByText(line)).toBeInTheDocument();
-  expect(screen.getByRole('combobox')).toHaveAttribute('placeholder', placeholder);
+  expect(screen.getByText(lineText(line))).toBeInTheDocument();
+  const searchBox = screen.getByRole('button', { name: placeholder });
+  expect(searchBox).toHaveAttribute('aria-haspopup', 'dialog');
   // The shortcuts: the countries with the most tours, most first (never a country beside its own regions); no link
   // to the index (the footer has it).
   const shortcuts = within(within(screen.getByRole('navigation', { name: shortcutsName })).getByRole('list')).getAllByRole('link');
   // Each keeps the page's other choices (its sort here).
   expect(shortcuts.map(a => a.getAttribute('href'))).toEqual([`${prefix}/tours/japan?sort=days`, `${prefix}/tours/korea?sort=days`]);
   // The heading comes before the search box.
-  expect(screen.getByRole('heading', { level: 1 }).compareDocumentPosition(screen.getByRole('combobox')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByRole('heading', { level: 1 }).compareDocumentPosition(searchBox) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 it.each([
@@ -519,7 +522,7 @@ it('with no tours listed at all, the home page says so plainly instead of counti
   mocks.loadSearchPage.mockResolvedValue({ ...homeData, tours: [], total: 0, counts: { all: { tours: 0, operators: 0 }, destinations: [] } });
   await renderPage({});
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('比較香港旅行團');
-  expect(screen.getByText('現時沒有列出旅行團。')).toBeInTheDocument();
+  expect(screen.getByText(lineText('現時沒有列出旅行團。'))).toBeInTheDocument();
 });
 
 it('a destination\'s page has the same band, with its own heading and counts, and its regions as boxes (no line of links)', async () => {
@@ -528,10 +531,11 @@ it('a destination\'s page has the same band, with its own heading and counts, an
   await renderPage({ dest: 'japan' });
   const bandSection = screen.getByRole('heading', { level: 1 }).closest('section')!;
   expect(within(bandSection).getByRole('heading', { level: 1 })).toHaveTextContent('日本旅行團');
-  expect(within(bandSection).getByText('現時列出 32 個旅行團，來自 3 間旅行社。')).toBeInTheDocument();
+  expect(within(bandSection).getByText(lineText(/^現時列出 32 個日本旅行團，來自 3 間旅行社/))).toBeInTheDocument();
   const regions = within(bandSection).getByRole('navigation', { name: '日本地區' });
   expect(within(regions).getByRole('link', { name: /^關西 / })).toHaveAttribute('href', '/tours/japan-kansai');
-  expect(within(bandSection).getByRole('combobox')).toHaveValue('日本 → 全部地區');
+  // The search box keeps its placeholder (task 83): the chosen box shows the country.
+  expect(within(bandSection).getByRole('button', { name: '想去邊？輸入國家、地區或城市' })).toBeInTheDocument();
   expect(bandSection.textContent).not.toContain('地區：');
 });
 
@@ -540,10 +544,10 @@ it('a destination\'s count line groups thousands, as the rest of the site does',
   const big: DestinationCounts = { ...counts, destinations: [{ countryId: 'japan', regionId: null, tours: 2122, operators: 3 }, ...counts.destinations.slice(1)] };
   mocks.loadSearchPage.mockResolvedValue({ ...data, counts: big, state: { filters: { destination: { countryId: 'japan', regionId: null } }, sort: 'price', page: 1 } });
   const { unmount } = await renderPage({ dest: 'japan' });
-  expect(screen.getByText('現時列出 2,122 個旅行團，來自 3 間旅行社。')).toBeInTheDocument();
+  expect(screen.getByText(lineText('現時列出 2,122 個日本旅行團，來自 3 間旅行社。'))).toBeInTheDocument();
   unmount();
   await renderPage({ dest: 'japan' }, 'en');
-  expect(screen.getByText('Listing 2,122 tours from 3 operators.')).toBeInTheDocument();
+  expect(screen.getByText('Listing 2,122 group tours to Japan from 3 operators.')).toBeInTheDocument();
 });
 
 it.each([
@@ -575,7 +579,7 @@ it('on the error, the search page keeps a heading (the counts are unknown) above
   await renderPage({});
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('比較香港旅行團');
   expect(screen.getByRole('alert')).toHaveTextContent(ERROR);
-  expect(screen.queryByRole('combobox')).toBeNull();
+  expect(screen.queryByRole('button', { name: '想去邊？輸入國家、地區或城市' })).toBeNull();
 });
 
 // The home page without a query string is a stored copy (app/(zh-hant)/page.tsx…): StoredSearchPage, the same body.

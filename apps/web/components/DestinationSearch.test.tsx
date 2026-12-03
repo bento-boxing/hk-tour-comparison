@@ -8,15 +8,14 @@ import { makeT } from '../lib/i18n';
 const tZh = makeT('zh-Hant');
 const kansai: Destination = { countryId: 'japan', regionId: 'japan-kansai' };
 
-let onSelect: ReturnType<typeof vi.fn<(dest: Destination | null) => void>>;
+let onSelect: ReturnType<typeof vi.fn<(dest: Destination) => void>>;
 let user: ReturnType<typeof userEvent.setup>;
 beforeEach(() => {
-  onSelect = vi.fn<(dest: Destination | null) => void>();
+  onSelect = vi.fn<(dest: Destination) => void>();
   user = userEvent.setup();
 });
 
-const renderSearch = (value: Destination | null = null, index = places) =>
-  render(<DestinationSearch places={index} t={tZh} value={value} onSelect={onSelect} />);
+const renderSearch = (index = places) => render(<DestinationSearch places={index} t={tZh} onSelect={onSelect} />);
 
 // Task 3's shared-name index: 聖城 in 甲國/甲區 and 乙國/乙區. 甲區 has five cities for the hint tests.
 // Each country has a second, empty region, so its regions get region rows (a single-region country
@@ -50,7 +49,7 @@ it('typing a city suggests its region as Country → Region', async () => {
 });
 
 it('the hint lists four cities of the region with the matched city first', async () => {
-  renderSearch(null, tiny);
+  renderSearch(tiny);
   await user.type(screen.getByRole('combobox'), '甲區');
   expect(screen.getAllByRole('option')[0]).toHaveTextContent('甲國 → 甲區 包括 一城、二城、三城、四城');
   await user.clear(screen.getByRole('combobox'));
@@ -60,7 +59,7 @@ it('the hint lists four cities of the region with the matched city first', async
 
 it('the hint separator comes from the dictionary', async () => {
   const tEn = makeT('en');
-  render(<DestinationSearch places={tiny} t={tEn} value={null} onSelect={onSelect} />);
+  render(<DestinationSearch places={tiny} t={tEn} onSelect={onSelect} />);
   await user.type(screen.getByRole('combobox'), '甲區');
   expect(screen.getAllByRole('option')[0]).toHaveTextContent('A → 甲區 Includes 一城, 二城, 三城, 四城'); // no English region or city names: Chinese
 });
@@ -69,10 +68,11 @@ it('a city in a single-region country suggests the whole country once', async ()
   renderSearch();
   const input = screen.getByRole('combobox');
   await user.type(input, '巴黎');
-  expect(screen.getAllByRole('option').map(o => o.textContent)).toEqual(['法國 → 全部地區']);
+  // France is one place (task 83): its name alone, neither 法國 → 全部地區 nor 法國 → 法國.
+  expect(screen.getAllByRole('option').map(o => o.textContent)).toEqual(['法國']);
   await user.click(screen.getAllByRole('option')[0]);
   expect(onSelect).toHaveBeenCalledWith({ countryId: 'france', regionId: null });
-  expect(input).toHaveValue('法國 → 全部地區');
+  expect(input).toHaveValue('法國');
 });
 
 it('selecting an option reports the destination and fills the input', async () => {
@@ -83,8 +83,6 @@ it('selecting an option reports the destination and fills the input', async () =
   expect(onSelect).toHaveBeenCalledTimes(1);
   expect(onSelect).toHaveBeenCalledWith(kansai);
   expect(input).toHaveValue('日本 → 關西');
-  expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
-  expect(input).toHaveAttribute('aria-expanded', 'false');
 });
 
 it('typing a country offers all regions first', async () => {
@@ -134,7 +132,7 @@ it('ignores the Enter that commits an input-method candidate (Safari: keyCode 22
 });
 
 it('the highlight wraps at both ends', async () => {
-  renderSearch(null, tiny);
+  renderSearch(tiny);
   const input = screen.getByRole('combobox');
   await user.type(input, '聖城');
   const options = screen.getAllByRole('option');
@@ -167,44 +165,14 @@ it('shows no dropdown for whitespace', async () => {
   expect(input).toHaveAttribute('aria-expanded', 'false');
 });
 
-it('Escape closes the dropdown and keeps the text', async () => {
-  renderSearch();
-  const input = screen.getByRole('combobox');
-  await user.type(input, '大阪');
-  expect(screen.getByRole('listbox')).toBeInTheDocument();
-  expect(input).toHaveAttribute('aria-expanded', 'true');
-  await user.keyboard('{Escape}');
-  expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
-  expect(input).toHaveAttribute('aria-expanded', 'false');
-  expect(input).toHaveValue('大阪');
-  expect(onSelect).not.toHaveBeenCalled();
-});
-
 it('typing alone does not change the selection', async () => {
   renderSearch();
   await user.type(screen.getByRole('combobox'), '大阪');
   expect(onSelect).not.toHaveBeenCalled();
 });
 
-it('shows an outside value and can clear it', async () => {
-  const { rerender } = renderSearch(kansai);
-  const input = screen.getByRole('combobox');
-  expect(input).toHaveValue('日本 → 關西');
-  await user.click(screen.getByRole('button', { name: '清除' }));
-  expect(onSelect).toHaveBeenCalledWith(null);
-  expect(input).toHaveValue('');
-  // A new outside value replaces the text.
-  rerender(<DestinationSearch places={places} t={tZh} value={{ countryId: 'japan', regionId: null }} onSelect={onSelect} />);
-  expect(input).toHaveValue('日本 → 全部地區');
-});
-
-it('offers no clear button without a value', () => {
-  renderSearch();
-  expect(screen.queryByRole('button', { name: '清除' })).not.toBeInTheDocument();
-});
-
 it('distinguishes same-named cities in two countries', async () => {
-  renderSearch(null, tiny);
+  renderSearch(tiny);
   await user.type(screen.getByRole('combobox'), '聖城');
   // Each country's region, followed by that country's own 全部地區.
   const options = screen.getAllByRole('option');
@@ -266,7 +234,7 @@ it.each([
   ['en', '東京', 'Japan → Kanto Includes Tokyo'],
   ['en', '东京', 'Japan → Kanto Includes Tokyo'],
 ] as const)('%s: typing %s finds Tokyo, labelled in that language', async (locale, typed, label) => {
-  render(<DestinationSearch places={places} t={makeT(locale)} value={null} onSelect={onSelect} />);
+  render(<DestinationSearch places={places} t={makeT(locale)} onSelect={onSelect} />);
   await user.type(screen.getByRole('combobox'), typed);
   const first = screen.getAllByRole('option')[0];
   expect(first.textContent).toMatch(new RegExp(`^${label}`));
@@ -281,23 +249,16 @@ it.each([
   ['en', 'south korea', 'South Korea → All regions'],
   ['en', '韓國', 'South Korea → All regions'],
 ] as const)('%s: the country search: typing %s offers %s', async (locale, typed, label) => {
-  render(<DestinationSearch places={places} t={makeT(locale)} value={null} onSelect={onSelect} />);
+  render(<DestinationSearch places={places} t={makeT(locale)} onSelect={onSelect} />);
   await user.type(screen.getByRole('combobox'), typed);
   expect(screen.getAllByRole('option').map(o => o.textContent)).toContain(label);
 });
 
-it('a new language relabels the chosen destination in the box', () => {
-  const { rerender } = render(<DestinationSearch places={places} t={tZh} value={kansai} onSelect={onSelect} />);
-  expect(screen.getByRole('combobox')).toHaveValue('日本 → 關西');
-  rerender(<DestinationSearch places={places} t={makeT('en')} value={kansai} onSelect={onSelect} />);
-  expect(screen.getByRole('combobox')).toHaveValue('Japan → Kansai');
-});
-
-// Task 73: inline (the phone search screen): the suggestions are there while there is text, also when the box loses
-// focus, and Escape is left to the screen (it closes it).
-it('inline: the suggestions follow the text, not the focus; Escape is not taken; each change of text is told', async () => {
+// Task 73 (the search view, at both widths since task 83): the suggestions are there while there is text, also when the
+// field loses focus, and Escape is left to the view (it closes it).
+it('the suggestions follow the text, not the focus; Escape is not taken; each change of text is told', async () => {
   const onTextChange = vi.fn<(text: string) => void>();
-  render(<DestinationSearch places={places} t={tZh} value={null} onSelect={onSelect} layout="inline" onTextChange={onTextChange} />);
+  render(<DestinationSearch places={places} t={tZh} onSelect={onSelect} onTextChange={onTextChange} />);
   const box = screen.getByRole('combobox');
   expect(screen.queryByRole('listbox')).toBeNull();
   await user.type(box, '大阪');

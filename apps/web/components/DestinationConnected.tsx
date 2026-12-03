@@ -8,12 +8,10 @@ import { withFilters, type SearchState } from '../lib/search-params';
 import { useSearchHref } from '../lib/search-address';
 import type { ScreenData } from '../lib/search-screen';
 import { TOURS_PATH } from '../lib/destinations';
-import { DestinationSearch } from './DestinationSearch';
-import { DestinationPanels } from './DestinationPanels';
 import { DestinationScreen } from './DestinationScreen';
 
-// Server pages cannot pass functions (t, onSelect) to client components, so these wrappers take the page's
-// search state (validated on the server) and record a choice in the address instead.
+// Server pages cannot pass functions (t, onSelect) to client components, so this wrapper takes the page's search
+// state (validated on the server) and records a choice in the address instead.
 
 /**
  * Goes to the chosen destination's page ('/tours/<id>'), or to the search page ('/') when cleared, in the page's
@@ -27,25 +25,10 @@ function useSelectDestinationInAddress(state: SearchState): (dest: Destination |
   return dest => router.push(localeHref(locale, hrefFor(withFilters(state, { destination: dest ?? undefined }))));
 }
 
-export function DestinationSearchConnected({ state, placeholder }: { state: SearchState; placeholder?: string }) {
-  const t = useT();
-  const onSelect = useSelectDestinationInAddress(state);
-  return <DestinationSearch places={places} t={t} value={state.filters.destination ?? null} onSelect={onSelect} placeholder={placeholder} />;
-}
-
-export function DestinationPanelsConnected({ state, hiddenCountryIds }: { state: SearchState; hiddenCountryIds?: string[] }) {
-  const t = useT();
-  const onSelect = useSelectDestinationInAddress(state);
-  return (
-    <DestinationPanels
-      places={places} t={t} value={state.filters.destination ?? null} onSelect={onSelect} hiddenCountryIds={hiddenCountryIds}
-    />
-  );
-}
-
 /**
- * The phone search box and its full-screen search (task 73), on the band: it keeps its placeholder (the band's chosen
- * box shows and clears the destination). Without JavaScript it is a link to the destinations directory.
+ * The band's destination search box (task 73; at both widths since task 83: the full-screen search on phones, a panel
+ * under the box on wide screens): it keeps its placeholder (the band's chosen box, the phones' chips and the filter
+ * bar's pill show and clear the destination). Without JavaScript it is a link to the destinations directory.
  */
 export function DestinationScreenConnected({ state, screen, placeholder }: { state: SearchState; screen?: ScreenData; placeholder: string }) {
   const t = useT();
