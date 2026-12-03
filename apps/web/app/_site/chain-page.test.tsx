@@ -105,17 +105,17 @@ it('reads the database through the cached reads', async () => {
 });
 
 it.each([
-  ['zh-Hans', '可接续的旅行团（12/24 – 12/26 出发）', '東瀛遊 · 12/18 – 12/22 · HK$7,999', '可出发日期：12/24 – 12/26'],
-  ['en', 'Tours that can follow (departing 24 Dec – 26 Dec)', 'EGL Tours · 18 Dec – 22 Dec · HK$7,999', 'Departing 24 Dec – 26 Dec'],
-] as const)('in %s, the server heading and the strip give dates the language\'s way', async (locale, heading, leg, window) => {
+  ['zh-Hans', '可接续的旅行团（12/24 – 12/26 出发）', '東瀛遊5天日本 · 关西日本 · 关西大阪12/18 (五) – 12/22 (二)HK$7,999网站 ↗', '可出发日期：12/24 – 12/26'],
+  ['en', 'Tours that can follow (departing 24 Dec – 26 Dec)', 'EGL Tours5 daysJapan · KansaiJapan · KansaiOsaka18 Dec Fri – 22 Dec TueHK$7,999Site ↗', 'Departing 24 Dec – 26 Dec'],
+] as const)('in %s, the server heading and the wide trip give dates the language\'s way', async (locale, heading, leg, window) => {
   mocks.loadChainPage.mockResolvedValue(data);
   await renderPage({ legs: 'egl:KIX5@2026-12-18', gap: '1-3', ex: 'japan' }, locale);
   expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
-  expect(screen.getByText(leg)).toBeInTheDocument();
+  expect(document.querySelector('[data-trip-wide] [data-leg]')).toHaveTextContent(`1${leg}×`);
   expect(screen.getByText(window)).toBeInTheDocument();
 });
 
-it('loads the page from the address and lays it out: strip, then the next-leg heading, filters, rows, the count and paging', async () => {
+it('loads the page from the address and lays it out: the trip, then the next-leg heading, filters, rows, the count and paging', async () => {
   mocks.loadChainPage.mockResolvedValue(data);
   const { container } = await renderPage({ legs: 'egl:KIX5@2026-12-18', gap: '1-3', ex: 'japan' });
 
@@ -126,7 +126,8 @@ it('loads the page from the address and lays it out: strip, then the next-leg he
   expect(isIsoDate(day)).toBe(true);
 
   const yours = screen.getByRole('heading', { name: '你的行程' });
-  const leg = screen.getByText('東瀛遊 · 12/18 – 12/22 · HK$7,999');
+  const leg = document.querySelector<HTMLElement>('[data-trip-wide] [data-leg]')!;
+  expect(leg).toHaveTextContent('1東瀛遊5天日本 · 關西日本 · 關西大阪12/18 (五) – 12/22 (二)HK$7,999');
   const gapMin = screen.getByRole('textbox', { name: '最少' });
   const placeholder = screen.getByText('可出發日：12/24 – 12/26');
   const heading = screen.getByRole('heading', { name: '可接續的旅行團（12/24 – 12/26 出發）' });
@@ -136,7 +137,7 @@ it('loads the page from the address and lays it out: strip, then the next-leg he
   const cards = tourRows();
   const next = screen.getByRole('link', { name: '下一頁' });
   // The count is under the rows now, with the rows-per-page choice and the pager.
-  const inOrder = [yours, leg, gapMin, placeholder, heading, search, exclude, cards[0], count, next];
+  const inOrder = [yours, leg, placeholder, gapMin, heading, search, exclude, cards[0], count, next];
   for (let i = 1; i < inOrder.length; i++) {
     expect(inOrder[i - 1].compareDocumentPosition(inOrder[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   }
@@ -169,10 +170,11 @@ it('adding a card appends the leg and navigates, keeping the gap and filters', a
   const [sel] = tourRows();
   await user.click(within(sel).getByRole('button', { name: '加入行程 +' }));
   await user.click(screen.getByRole('button', { name: /2026年12月25日/ }));
-  expect(mocks.push).toHaveBeenCalledWith('/chain?legs=egl%3AKIX5%402026-12-18%2Ctexpert%3ASEL5%402026-12-25&gap=1-3&ex=japan');
+  // Without jumping to the top: from 1024px the trip brings itself into view, with the tour just added (TripWide).
+  expect(mocks.push).toHaveBeenCalledWith('/chain?legs=egl%3AKIX5%402026-12-18%2Ctexpert%3ASEL5%402026-12-25&gap=1-3&ex=japan', { scroll: false });
 });
 
-it('changing the gap and removing the last leg navigate to the new address', async () => {
+it('changing the gap, removing a tour (×) and 清空行程 navigate to the new address', async () => {
   mocks.loadChainPage.mockResolvedValue({ ...data, address: { ...data.address, search: { ...data.address.search, page: 2 } } });
   await renderPage({});
   const user = userEvent.setup();
@@ -180,8 +182,12 @@ it('changing the gap and removing the last leg navigate to the new address', asy
   await user.clear(gapMax);
   await user.type(gapMax, '5{Enter}');
   expect(mocks.push).toHaveBeenLastCalledWith('/chain?legs=egl%3AKIX5%402026-12-18&gap=1-5&ex=japan', { scroll: false });
-  await user.click(screen.getByRole('button', { name: '移除最後一程' }));
+  const wide = () => within(document.querySelector<HTMLElement>('[data-trip-wide]')!);
+  await user.click(wide().getByRole('button', { name: '移除「東瀛遊：大阪，5天4夜」' }));
   expect(mocks.push).toHaveBeenLastCalledWith('/chain?gap=1-3&ex=japan', { scroll: false });
+  await user.click(wide().getByRole('button', { name: '清空行程' }));
+  expect(mocks.push).toHaveBeenLastCalledWith('/chain?gap=1-3&ex=japan', { scroll: false });
+  expect(mocks.push).toHaveBeenCalledTimes(3);
 });
 
 it('changing a filter keeps the legs and gap and goes back to page 1', async () => {
@@ -228,7 +234,9 @@ it(`a full chain (${MAX_CHAIN_LEGS} legs) shows the limit message instead of the
   expect(tourRows()).toHaveLength(0);
   expect(screen.queryByRole('heading', { name: /可接續的旅行團/ })).toBeNull();
   expect(screen.queryByRole('textbox', { name: '最少' })).toBeNull();
-  expect(screen.getByRole('button', { name: '移除最後一程' })).toBeInTheDocument();
+  const wide = within(document.querySelector<HTMLElement>('[data-trip-wide]')!);
+  expect(wide.getByRole('button', { name: '清空行程' })).toBeInTheDocument();
+  expect(wide.getByRole('button', { name: /^移除「/ })).toBeInTheDocument();
 });
 
 it('an empty list says to try a longer rest', async () => {
@@ -329,7 +337,7 @@ it('a page past the last says so neutrally, with the link back to page 1 that ke
 it('the filter bar offers filterOperators; the strip and rows look operators up in the full list', async () => {
   mocks.loadChainPage.mockResolvedValue(data);
   await renderPage({});
-  expect(screen.getByText('東瀛遊 · 12/18 – 12/22 · HK$7,999')).toBeInTheDocument(); // egl's leg, from `operators`
+  expect(document.querySelector('[data-trip-wide] [data-leg]')).toHaveTextContent('東瀛遊'); // egl's leg, from `operators`
   const [, tpe] = tourRows();
   expect(within(tpe).getByText('大航假期')).toBeInTheDocument(); // bigline's card, from `operators`
   await userEvent.setup().click(screen.getByRole('button', { name: '旅行社：全部' }));
@@ -397,12 +405,12 @@ it('in English every address the page makes stays in English: paging, adding a l
   const [sel] = tourRows();
   await user.click(within(sel).getByRole('button', { name: '+ Add to trip' }));
   await user.click(screen.getByRole('button', { name: /25 Dec\w* 2026/ }));
-  expect(mocks.push).toHaveBeenLastCalledWith('/en/chain?legs=egl%3AKIX5%402026-12-18%2Ctexpert%3ASEL5%402026-12-25&gap=1-3&ex=japan');
+  expect(mocks.push).toHaveBeenLastCalledWith('/en/chain?legs=egl%3AKIX5%402026-12-18%2Ctexpert%3ASEL5%402026-12-25&gap=1-3&ex=japan', { scroll: false });
   const gapMax = screen.getByRole('textbox', { name: 'At most' });
   await user.clear(gapMax);
   await user.type(gapMax, '5{Enter}');
   expect(mocks.push).toHaveBeenLastCalledWith('/en/chain?legs=egl%3AKIX5%402026-12-18&gap=1-5&ex=japan', { scroll: false });
-  await user.click(screen.getByRole('button', { name: 'Remove the last tour' }));
+  await user.click(within(document.querySelector<HTMLElement>('[data-trip-wide]')!).getByRole('button', { name: /^Remove / }));
   expect(mocks.push).toHaveBeenLastCalledWith('/en/chain?gap=1-3&ex=japan', { scroll: false });
 });
 

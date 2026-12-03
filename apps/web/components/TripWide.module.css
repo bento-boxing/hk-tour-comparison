@@ -1,0 +1,184 @@
+/*
+ * The trip from 1024px (task 85, the owner's drawing WideTripRows): one box the page's width. The box is a grid and
+ * everything in it a subgrid of it, so each row's number, operator, days, region, route, dates, price, 網站 ↗ and ×
+ * start at the same x down the rows (the rest bands and the next tour's row too). The route takes what is left (at
+ * least 8em): it narrows first, so the dates (up to 20em) and the price keep one line at 1024px in English. Not drawn
+ * under 1024px (chain-page's .wideOnly): the phone has components/TripPhone.
+ */
+.box {
+  display: grid;
+  grid-template-columns:
+    [edge] 6px [num] 26px [op] auto [days] auto [region] fit-content(12em) [route] minmax(8em, 1fr)
+    [dates] fit-content(20em) [price] auto [site] auto [x] 32px [x-end] 6px;
+  column-gap: 14px;
+  margin-bottom: 16px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface);
+  /* Scrolled to after an add: room above for the 你的行程 heading. */
+  scroll-margin-top: 44px;
+}
+.list, .item, .row, .rest, .next, .foldLine { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; }
+.list { margin: 0; padding: 0; list-style: none; }
+
+/* From five tours: the earlier ones folded (from the server's HTML on); without JavaScript, all shown. */
+@media (scripting: enabled) {
+  .item[data-folded] { display: none; }
+  .item[data-first-shown] .rest { display: none; }
+}
+@media (scripting: none) {
+  .foldLine { display: none; }
+}
+.foldLine {
+  background: var(--panel); border-bottom: 1px solid var(--line);
+  border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
+}
+.fold {
+  grid-column: op / x-end; justify-self: start; display: inline-flex; align-items: center; gap: 6px;
+  min-height: 36px; padding: 0 4px; margin-left: -4px; border: 0; background: none; color: var(--ink);
+  font: inherit; font-size: 14px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+.caret::before { content: '▾'; }
+.fold[aria-expanded='true'] .caret::before { content: '▴'; }
+
+/* The rest between two tours: a band of its own, 32px, its words in the operator column. */
+.rest {
+  align-items: center; min-height: 32px;
+  background: var(--panel); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  font-size: 13px; line-height: 1.4; color: var(--text-muted);
+}
+.restText { grid-column: op / x-end; padding: 6px 0; }
+
+/* A tour's row. Only its 網站 ↗ opens the operator's page: the row itself is not a link and takes no hover tint. */
+.row { align-items: center; min-height: 50px; padding: 8px 0; background: var(--surface); }
+.row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.num {
+  grid-column: num; justify-self: center; display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; border-radius: 50%; background: var(--selected-bg); color: var(--on-selected);
+  font-size: 13px; font-weight: 900; line-height: 1;
+}
+/* The next tour's number: the same circle, dashed, in the same column. */
+.numNext { background: transparent; border: 2px dashed var(--ink); color: var(--ink); }
+/* Every tag as wide as the widest (the column's), as in the list below; a long English name wraps, never cut. */
+.op {
+  grid-column: op; justify-self: stretch; padding: 2px 8px; border-radius: 4px;
+  background: var(--c); color: var(--on-operator-light); text-align: center;
+  font-size: 12px; font-weight: 700; line-height: 1.5;
+}
+.opDark { color: var(--on-operator-dark); }
+.days { grid-column: days; font-size: 15px; font-weight: 700; white-space: nowrap; }
+.region { grid-column: region; font-size: 14px; line-height: 1.4; }
+/* A place is one unit: lines break between places; a name wider than its column alone wraps between its words. */
+.place, .stop { display: inline-block; max-width: 100%; }
+.routeCell { grid-column: route; min-width: 0; }
+/* English (as the list's rows): the region above the route, smaller, in the region's and the route's room. */
+.regionAbove { display: none; }
+.region:lang(en) { display: none; }
+.routeCell:lang(en) { grid-column: region / dates; }
+.regionAbove:lang(en) { display: block; font-size: 12px; line-height: 1.4; color: var(--text-muted); }
+
+/* As on the phone's steps and the cards: at most two lines; from a third on, 全部 N 站 covers it, with no script. */
+.routeBox { position: relative; max-height: 4.2em; overflow: hidden; font-size: 15px; font-weight: 700; line-height: 1.4; }
+.routeBox:has(.allStops[open]) { max-height: none; }
+.route { margin: 0; }
+/* It covers the third line in the row's own background (inherited, so it follows the flash after an add). */
+.routeCell, .routeBox { background: inherit; }
+.allStops {
+  position: absolute; z-index: 1; top: 2.8em; left: 0; right: 0; height: 1.4em; background: inherit;
+}
+.allStops[hidden] { display: none; }
+.allStops[open] { position: relative; top: auto; height: auto; }
+.allStopsToggle {
+  display: flex; align-items: center; gap: 4px; width: fit-content; height: 100%;
+  font-size: 12px; font-weight: 700; color: var(--text-muted); cursor: pointer; list-style: none;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.allStopsToggle::-webkit-details-marker { display: none; }
+.allStops[open] .caret::before { content: '▴'; }
+
+/* The dates wrap only at the dash. */
+.dates { grid-column: dates; font-size: 13px; line-height: 1.4; color: var(--text-muted); }
+.date { white-space: nowrap; }
+.price { grid-column: price; justify-self: end; font-size: 15px; font-weight: 900; white-space: nowrap; }
+.from { font-size: 12px; font-weight: 500; color: var(--text-muted); }
+
+/* 網站 ↗: 32px tall, outlined as the list's 加入行程 +. */
+.site {
+  grid-column: site; display: inline-flex; align-items: center; justify-content: center; min-height: 32px; padding: 0 10px;
+  border: 1px solid var(--line-control); border-radius: var(--radius-control); background: transparent; color: var(--ink);
+  font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap;
+}
+.site:hover { background: var(--hit); }
+
+/* ×: 32px, its ring when focused by keyboard. */
+.remove {
+  grid-column: x; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px;
+  padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-muted);
+  font: inherit; font-size: 18px; font-weight: 700; line-height: 1; cursor: pointer;
+}
+.remove:hover { background: var(--hit); color: var(--ink); }
+
+/* The next tour's row: its dashed number, what to do and when, and at the right the rest before it. */
+.next { align-items: center; min-height: 64px; padding: 10px 0; background: var(--latest-bg); border-top: 1px solid var(--line); }
+.nextBody {
+  grid-column: op / x-end; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px;
+}
+.nextText { display: flex; flex-direction: column; }
+.nextTitle { font-size: 15px; font-weight: 700; line-height: 1.4; }
+.nextWindow { font-size: 13px; line-height: 1.4; color: var(--text-muted); }
+.restControl { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; }
+.restLabel { white-space: nowrap; }
+/* The two fields as boxes (the drawing's [1] 至 [3]); GapSelector's own field otherwise. */
+.restControl input {
+  width: 44px; min-height: 36px; padding: 0 4px; border: 2px solid var(--ink); border-radius: var(--radius-control);
+  background: var(--surface); font-size: 15px; font-weight: 700;
+}
+.restControl input:focus { border-bottom-style: solid; }
+
+/* The gold total closing the box: the tours and days, 清空行程, and the price at the right. */
+.total {
+  grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; column-gap: 20px;
+  min-height: 52px; padding: 6px 20px; background: var(--gold); color: var(--on-gold);
+  border-radius: 0 0 calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px);
+}
+.totalCount { font-size: 15px; font-weight: 900; white-space: nowrap; }
+.clear {
+  min-height: 32px; padding: 0; border: 0; background: none; color: inherit;
+  font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+.clear:hover { text-decoration-thickness: 2px; }
+.totalPrice { display: inline-block; margin-left: auto; font-size: 22px; font-weight: 900; white-space: nowrap; transform-origin: right center; }
+.total .from { font-size: 14px; color: inherit; }
+
+.fold:focus-visible, .site:focus-visible, .remove:focus-visible, .allStopsToggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.clear:focus-visible { outline: 2px solid var(--on-gold); outline-offset: 2px; }
+
+/*
+ * A tour the visitor just added (TripWide): its row blinks the saved-tour gold twice (on, off, on, off: 1.2s) and ends
+ * on the row's own colour; the total's price pulses twice, gently (1.15, then 1.08 times its size, over 1.05s). With
+ * reduced motion, neither moves: the row keeps a still gold tint for 2 seconds.
+ */
+.row[data-added] { animation: added 1.2s ease-in-out; }
+@keyframes added {
+  0%, 50%, 100% { background: var(--surface); }
+  25%, 75% { background: var(--saved-bg); }
+}
+.pulse { animation: pulse 1.05s ease-in-out; }
+@keyframes pulse { 0%, 50%, 100% { transform: none; } 25% { transform: scale(1.15); } 75% { transform: scale(1.08); } }
+@media (prefers-reduced-motion: reduce) {
+  .row[data-added] { animation: none; background: var(--saved-bg); }
+  .pulse { animation: none; }
+}
+
+/* After a ✕ or 清空行程: the phone's message and its undo, one ink line above the trip. Nothing while there is none. */
+.undo {
+  display: inline-flex; align-items: center; gap: 6px; margin: 0 0 12px; padding: 0 4px 0 12px; min-height: 36px;
+  border-radius: var(--radius-control); background: var(--selected-bg); color: var(--on-selected); font-size: 14px; font-weight: 700;
+}
+.undoButton {
+  min-height: 32px; padding: 0 8px; border: 0; background: none; color: inherit; font: inherit;
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+.undoButton:focus-visible { outline: 2px solid var(--on-selected); outline-offset: -4px; }
+
+.visuallyHidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap; border: 0;
+}

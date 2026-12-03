@@ -364,10 +364,9 @@ const zh = {
   'chain.gapMin': '最少',
   'chain.gapMax': '最多',
   'chain.days': '天', // the unit after the gap fields; called with { max } so English can say day or days
-  'chain.pickNext': '＋ 從下方選擇下一個旅行團',
+  'chain.pickNext': '從下方選擇下一個旅行團',
   'chain.window': '可出發日：{from} – {to}',
   'chain.total': '目前合計',
-  'chain.removeLast': '移除最後一程',
   'chain.nextHeading': '可接續的旅行團（{from} – {to} 出發）',
   'chain.afterRest': '休息 {n} 天後出發',
   'chain.afterRestRange': '休息 {a}–{b} 天後出發',
@@ -408,6 +407,15 @@ const zh = {
   'trip.notYours': '這不是你儲存的行程',
   'trip.notSaved': '這個行程未儲存',
   'trip.adopt': '改用這個行程',
+  // Task 85: the trip from 1024px (components/TripWide): the visible name of the rest fields in the next tour's row
+  // (上一個團之後休息 [1] 至 [3] 天; chain.days after them) and the word between the two fields; folding a long trip
+  // ({n}: every tour, then the tours left shown); read out after the visitor adds a tour ({n}: its place in the trip;
+  // {tour}: save.tour).
+  'trip.restAfter': '上一個團之後休息',
+  'trip.restTo': '至',
+  'trip.showAll': '顯示全部 {n} 個旅行團',
+  'trip.showLast': '只顯示最後 {n} 個',
+  'trip.added': '已加入第 {n} 個旅行團：{tour}',
   // Task 82: the note after saving, sharing, and the pages a shared link opens.
   'note.saved': '已收藏', // the note after saving a tour, at its left
   'note.share': '分享這個團', // … its button

@@ -2,9 +2,10 @@
 
 import { useSyncExternalStore } from 'react';
 
-// What the phone's trip page (components/TripPhone) carries from one address to the next: the last removal, which it
-// offers to undo, and where focus goes once the next address is shown. Both are made by a press in the browser and
-// live in memory only (a reload forgets them); the server never has any.
+// What the trip page carries from one address to the next: on a phone (components/TripPhone) the last removal, which it
+// offers to undo, and where focus goes once the next address is shown; from 1024px (components/TripWide) the tour
+// just added. Each is made by a press in the browser and lives in memory only (a reload forgets it); the server never
+// has any.
 
 /**
  * The last removal: what was removed ('first' or 'last' tour, or 'all' for 清空), the removed tour's name for screen
@@ -50,4 +51,21 @@ export function takeTripFocus(targets: readonly TripFocus[]): TripFocus | null {
   if (target === null || !targets.includes(target)) return null;
   focus = null;
   return target;
+}
+
+// Task 85: the visitor's own 加入行程 on the trip page, made by the press just before the page navigates (with
+// markTripAction), so that the wide trip shows the tour it added (scrolled into view, its row flashing) once the
+// address it leads to is shown; never on a plain load, a reload or Back (memory only, taken once).
+let added: string | null = null;
+
+/** Marks the navigation about to happen, to `to` (lib/chain-href's address, without a language), as an added tour. */
+export function markTripAdded(to: string): void {
+  added = to;
+}
+
+/** Whether the visitor's own add led to `here` (lib/chain-href's address). Taken once: any arrival clears the mark. */
+export function takeTripAdded(here: string): boolean {
+  const was = added;
+  added = null;
+  return was !== null && was === here;
 }

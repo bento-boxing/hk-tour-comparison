@@ -13,7 +13,7 @@ import {
 } from '../lib/chain-href';
 import { departureDateText, routeNames } from '../lib/card-text';
 import { operatorTagStyle } from '../lib/contrast';
-import { chipDay, formatChipDate, formatLength, formatPrice } from '../lib/format';
+import { formatChipDate, formatLength, formatPrice, formatTripDay } from '../lib/format';
 import { operatorName } from '../lib/place-names';
 import { recordOpened } from '../lib/opened-tours';
 import { useOperatorLinkTarget } from '../lib/link-target';
@@ -31,19 +31,14 @@ import styles from './TripPhone.module.css';
 
 // The trip page on a phone (under 1024px; task 71, the owner's drawings Mobile16Trip, Mobile20TripLong and
 // Mobile17Pick): the trip as numbered steps with its gold total, and the screen for choosing the next tour (`pick=1`
-// in the address). From 1024px none of this is drawn (CSS): the wide page keeps its strip. Every address comes from
-// lib/chain-href, from the validated one, in the page's language, as on the rest of the page.
+// in the address). From 1024px none of this is drawn (CSS): the wide page has its rows (components/TripWide). Every
+// address comes from lib/chain-href, from the validated one, in the page's language, as on the rest of the page.
 
 /** Navigates to a path (without a language: lib/chain-href's) in the page's language, without jumping to the top. */
 function useGoTo(): (path: string) => void {
   const router = useRouter();
   const { locale } = useT();
   return path => router.push(localeHref(locale, path), { scroll: false });
-}
-
-/** '12/19 (六)': a day of the trip with its weekday, with the year when it is not this year's. */
-function dayText(date: IsoDate, today: IsoDate, t: T): string {
-  return `${formatChipDate(date, today, t)} ${chipDay(date, t).weekday}`;
 }
 
 /**
@@ -61,7 +56,7 @@ function TripTotal({ legs, label }: { legs: ResolvedLeg[]; label: string }) {
         {t('chain.totalCount', { n: legs.length, d: totals.spanDays })}
       </span>
       <b className={styles.totalPrice}>
-        {/* Marked 起 as the wide strip's total is: when a tour's departure has no price of its own. */}
+        {/* Marked 起 as the wide trip's total is: when a tour's departure has no price of its own. */}
         {totals.priceIsExact ? formatPrice(totals.priceHkd) : <PriceWithFrom price={formatPrice(totals.priceHkd)} t={t} fromClassName={styles.from} />}
       </b>
     </div>
@@ -93,18 +88,58 @@ export function TripMemory({ chain, requested, bare }: { chain: ChainState; requ
   return null;
 }
 
+/**
+ * The visitor's removals from the trip, at both widths (the wide trip's ✕ and 清空行程 since task 85): removing the
+ * first or the last tour, or all of them (清空), each offered for undoing (lib/trip-undo) with focus asked to go to that
+ * offer; and the undo itself, back to the address the removal left, with focus asked for the tour it brought back.
+ */
+export function useTripEdits(address: ChainAddress) {
+  const goTo = useGoTo();
+  const here = chainPageHref(address);
+  return {
+    remove(what: 'first' | 'last', label: string) {
+      const to = chainPageHref(what === 'first' ? withoutFirstLeg(address) : withoutLastLeg(address));
+      setTripUndo({ what, label, from: here, to });
+      requestTripFocus('undo');
+      markTripAction();
+      goTo(to);
+    },
+    clear() {
+      const to = chainPageHref(withoutLegs(address));
+      setTripUndo({ what: 'all', from: here, to });
+      requestTripFocus('undo');
+      markTripAction();
+      goTo(to);
+    },
+    restore(removed: TripUndo) {
+      setTripUndo(null);
+      requestTripFocus(removed.what === 'last' ? 'last' : 'first');
+      markTripAction();
+      goTo(removed.from);
+    },
+  };
+}
+
+/**
+ * A tour of the trip as its link to the operator's page is named (both widths): '東瀛遊：大阪、京都，2026年12月18日（五）至
+ * 12月22日（二），HK$7,999'.
+ */
+export function tripTourName(leg: ResolvedLeg, operator: OperatorInfo | undefined, t: T): string {
+  const price = formatPrice(leg.priceHkd);
+  return t('trip.tourName', {
+    operator: operator ? operatorName(operator, t.locale) : leg.tour.operatorId,
+    route: routeNames(leg.tour.stops, places, t.locale).join(t('dest.listSeparator')),
+    dates: t('date.range', {
+      from: departureDateText(leg.departure, t) ?? leg.departure, to: departureDateText(leg.endDate, t) ?? leg.endDate,
+    }),
+    price: leg.priceIsExact ? price : t('card.priceFrom', { price }),
+  });
+}
+
 /** 清空 at the top right of the trip (phones only): forgets the trip, with an undo. */
 export function TripClear({ address }: { address: ChainAddress }) {
   const t = useT();
-  const goTo = useGoTo();
-  const clear = () => {
-    const from = chainPageHref(address);
-    const to = chainPageHref(withoutLegs(address));
-    setTripUndo({ what: 'all', from, to });
-    requestTripFocus('undo');
-    markTripAction();
-    goTo(to);
-  };
+  const { clear } = useTripEdits(address);
   return (
     <button type="button" className={styles.clear} aria-label={t('trip.clearName')} onClick={clear}>
       {t('trip.clear')}
@@ -127,13 +162,9 @@ function TourStep({ leg, operator, today, removable, onRemove }: {
   const operatorText = operator ? operatorName(operator, t.locale) : tour.operatorId;
   const { style, dark } = operatorTagStyle(operator?.color);
   const price = formatPrice(leg.priceHkd);
-  const priceText = leg.priceIsExact ? price : t('card.priceFrom', { price });
-  const dates = `${dayText(leg.departure, today, t)} – ${dayText(leg.endDate, today, t)}`;
-  const longDates = t('date.range', {
-    from: departureDateText(leg.departure, t) ?? leg.departure, to: departureDateText(leg.endDate, t) ?? leg.endDate,
-  });
+  const dates = `${formatTripDay(leg.departure, today, t)} – ${formatTripDay(leg.endDate, today, t)}`;
   const separator = t('dest.listSeparator');
-  const name = t('trip.tourName', { operator: operatorText, route: route.join(separator), dates: longDates, price: priceText });
+  const name = tripTourName(leg, operator, t);
   const label = t('save.tour', { operator: operatorText, route: route.join(separator), length: formatLength(tour.days, tour.nights, t) });
   const linkable = /^https:\/\//i.test(tour.url);
   const noteOpened = (e: MouseEvent) => { if (e.button <= 1) recordOpened(tour.key); };
@@ -190,7 +221,7 @@ export function TripSteps({ address, requested, legs, departWindow, operators, t
   operators: OperatorInfo[]; today: IsoDate;
 }) {
   const t = useT();
-  const goTo = useGoTo();
+  const { remove, restore } = useTripEdits(address);
   const undo = useTripUndo();
   const listRef = useRef<HTMLOListElement>(null);
   const undoRef = useRef<HTMLButtonElement>(null);
@@ -228,19 +259,6 @@ export function TripSteps({ address, requested, legs, departWindow, operators, t
     element?.focus();
   }, [here]);
 
-  const remove = (what: 'first' | 'last', label: string) => {
-    const to = chainPageHref(what === 'first' ? withoutFirstLeg(address) : withoutLastLeg(address));
-    setTripUndo({ what, label, from: here, to });
-    requestTripFocus('undo');
-    markTripAction();
-    goTo(to);
-  };
-  const restore = (removed: TripUndo) => {
-    setTripUndo(null);
-    requestTripFocus(removed.what === 'last' ? 'last' : 'first');
-    markTripAction();
-    goTo(removed.from);
-  };
 
   let step = 0;
   return (

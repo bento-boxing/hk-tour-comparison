@@ -11,7 +11,8 @@ import { placeName } from '../../lib/place-names';
 import { PhoneChips, type PhoneChip } from './search-band';
 import { loadChain, queryOf, type SearchParams } from './page-data';
 import {
-  ChainDateFieldConnected, ChainDestinationScreenConnected, ChainFilterBarConnected, ChainResultsConnected, ChainStripConnected,
+  ChainDateFieldConnected, ChainDestinationScreenConnected, ChainFilterBarConnected, ChainResultsConnected, TripWideConnected,
+  TripWideUndoConnected,
 } from '../../components/ChainConnected';
 import { TripClear, TripMemory, TripPickHead, TripSteps } from '../../components/TripPhone';
 import { ListFooter, UpdatedNote } from '../../components/ListFooter';
@@ -63,7 +64,11 @@ export async function ChainPage({ locale, searchParams }: { locale: Locale; sear
 
       {droppedCount > 0 && <p className={styles.notice} role="status">{t('chain.dropped')}</p>}
 
-      {/* The trip: from 1024px the heading and strip (or the empty message); on a phone the heading, 清空 and the steps. */}
+      {/*
+        The trip: from 1024px the heading, the offer to undo a removal and the rows (components/TripWide), or the empty
+        message; on a phone the heading, 清空 and the steps. The wide parts come first, so their effects take a focus
+        request (lib/trip-undo) before the phone's do.
+      */}
       {!pick && (
         <div className={styles.tripArea}>
           {lastLeg ? (
@@ -73,7 +78,8 @@ export async function ChainPage({ locale, searchParams }: { locale: Locale; sear
                 <TripClear address={address} />
               </div>
               <div className={styles.wideOnly}>
-                <ChainStripConnected address={address} legs={legs} departWindow={departWindow} operators={operators} today={today} />
+                <TripWideUndoConnected address={address} />
+                <TripWideConnected address={address} legs={legs} departWindow={departWindow} operators={operators} today={today} />
               </div>
             </>
           ) : (
@@ -81,6 +87,7 @@ export async function ChainPage({ locale, searchParams }: { locale: Locale; sear
               <div className={`${styles.yoursRow} ${styles.phoneOnly}`}>
                 <h2 className={styles.heading}>{t('chain.yours')}</h2>
               </div>
+              <div className={styles.wideOnly}><TripWideUndoConnected address={address} /></div>
               <div className={`${styles.empty} ${styles.wideOnly}`}>
                 <p className={styles.emptyText}>{t('chain.empty')}</p>
                 <SiteLink href={localeHref(t.locale, '/')} className={styles.link}>{t('nav.search')}</SiteLink>
@@ -94,13 +101,17 @@ export async function ChainPage({ locale, searchParams }: { locale: Locale; sear
       {pick && lastLeg && (
         <div className={styles.wideOnly}>
           <h2 className={styles.heading}>{t('chain.yours')}</h2>
-          <ChainStripConnected address={address} legs={legs} departWindow={departWindow} operators={operators} today={today} />
+          <TripWideUndoConnected address={address} />
+          <TripWideConnected address={address} legs={legs} departWindow={departWindow} operators={operators} today={today} />
         </div>
       )}
       {pick && !lastLeg && (
-        <div className={`${styles.empty} ${styles.wideOnly}`}>
-          <p className={styles.emptyText}>{t('chain.empty')}</p>
-          <SiteLink href={localeHref(t.locale, '/')} className={styles.link}>{t('nav.search')}</SiteLink>
+        <div className={styles.wideOnly}>
+          <TripWideUndoConnected address={address} />
+          <div className={styles.empty}>
+            <p className={styles.emptyText}>{t('chain.empty')}</p>
+            <SiteLink href={localeHref(t.locale, '/')} className={styles.link}>{t('nav.search')}</SiteLink>
+          </div>
         </div>
       )}
 

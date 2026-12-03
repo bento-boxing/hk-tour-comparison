@@ -60,6 +60,14 @@ export function chipDay(date: IsoDate, t: T): { day: string; weekday: string } {
   return { day: t.locale === 'en' ? `${day} ${monthName(month, t)}` : `${month}/${day}`, weekday };
 }
 
+/**
+ * A day of the trip as the trip page writes it (both layouts): '12/19 (六)', with the year when it is not today's
+ * ('2027/1/2 (六)'); English '19 Dec Sat'.
+ */
+export function formatTripDay(date: IsoDate, today: IsoDate, t: T): string {
+  return `${formatChipDate(date, today, t)} ${chipDay(date, t).weekday}`;
+}
+
 /** The Hong Kong calendar day of a timestamp: '11月19日' (en: '19 Nov'). Null for a timestamp that is not one. */
 export function formatHkDay(iso: string, t: T): string | null {
   const time = new Date(iso);

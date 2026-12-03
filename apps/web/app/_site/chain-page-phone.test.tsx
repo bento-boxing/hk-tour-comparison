@@ -10,6 +10,7 @@ import { resolveChain } from '../../lib/chain';
 import type { ChainPageData } from '../../lib/chain-page-data';
 import { resetTripCache, TRIP_KEY } from '../../lib/remembered-trip';
 import { setTripUndo } from '../../lib/trip-undo';
+import { WIDE_MEDIA } from '../../lib/breakpoints';
 import styles from './chain-page.module.css';
 
 // Task 71: the trip page on a phone (the owner's drawings Mobile16Trip, Mobile20TripLong, Mobile17Pick). The page is
@@ -76,7 +77,11 @@ async function renderPage(data: ChainPageData, locale: 'zh-Hant' | 'zh-Hans' | '
 }
 /** The trip's undo message (the list's count is a status too). */
 const undoStatus = () => document.querySelector<HTMLElement>('[data-undo]')!;
-const steps = () => within(screen.getAllByRole('list').find(list => list.tagName === 'OL')!).getAllByRole('listitem');
+/** The phone's steps (the wide trip, components/TripWide, is in the page too: CSS shows one or the other). */
+const phoneList = () => screen.getAllByRole('list').find(list => list.tagName === 'OL' && !list.closest('[data-trip-wide]'))!;
+const steps = () => within(phoneList()).getAllByRole('listitem');
+/** The phone's trip: its steps and the undo message. */
+const phone = () => within(phoneList().parentElement!);
 
 let consoleError: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
@@ -139,7 +144,7 @@ it.each([
   expect(within(steps()[0]).getByText(route)).toBeInTheDocument();
   expect(within(steps()[0]).getByText(all)).toBeInTheDocument();
   expect(within(steps()[0]).getByRole('link', { name: new RegExp(named) })).toBeInTheDocument();
-  expect(within(document.querySelector<HTMLElement>('[data-leg]')!).getByText(route)).toBeInTheDocument();
+  expect(document.querySelector<HTMLElement>('[data-trip-wide] [data-leg]')!.querySelector('p')).toHaveTextContent(route);
   // The list of tours that can come next is on this view too, from 1024px.
   expect(within(screen.getAllByRole('row')[1]).getByRole('heading')).toHaveTextContent(route);
   expect(trip.container.textContent).not.toMatch(repeated);
@@ -157,12 +162,12 @@ it.each([
 
 it('a × on the first and on the last tour only, named by the tour; one × for a single tour', async () => {
   const { unmount } = await renderPage(pageFor(THREE));
-  const removes = screen.getAllByRole('button', { name: /^移除「/ });
+  const removes = phone().getAllByRole('button', { name: /^移除「/ });
   expect(removes.map(b => b.getAttribute('aria-label'))).toEqual(['移除「東瀛遊：大阪，5天4夜」', '移除「大航假期：大阪，4天3夜」']);
   expect(within(steps()[2]).queryByRole('button')).toBeNull();
   unmount();
   await renderPage(pageFor([['egl:KIX5', '2026-12-18']]));
-  expect(screen.getAllByRole('button', { name: /^移除「/ })).toHaveLength(1);
+  expect(phone().getAllByRole('button', { name: /^移除「/ })).toHaveLength(1);
 });
 
 it('the gold total: the tours, the whole span with the rest, and the summed price; then the small print', async () => {
@@ -176,7 +181,7 @@ it('the gold total: the tours, the whole span with the rest, and the summed pric
 it('removing the first tour makes the second the first; the message offers to undo it, and undoing goes back', async () => {
   const user = userEvent.setup();
   const { unmount } = await renderPage(pageFor(THREE));
-  await user.click(screen.getByRole('button', { name: '移除「東瀛遊：大阪，5天4夜」' }));
+  await user.click(phone().getByRole('button', { name: '移除「東瀛遊：大阪，5天4夜」' }));
   const after = '/chain?legs=texpert%3ASEL5%402026-12-24%2Cbigline%3ATPE4%402026-12-29&gap=1-3&ex=japan';
   expect(mocks.push).toHaveBeenLastCalledWith(after, { scroll: false });
   unmount();
@@ -192,10 +197,35 @@ it('removing the first tour makes the second the first; the message offers to un
   expect(status).toBeEmptyDOMElement();
 });
 
+it('from 1024px the same: the first row\'s × removes the first tour, the message above the rows offers 還原, focused', async () => {
+  window.matchMedia = ((query: string) => ({
+    matches: query === WIDE_MEDIA, media: query, addEventListener: () => {}, removeEventListener: () => {},
+  })) as unknown as typeof window.matchMedia;
+  try {
+    const user = userEvent.setup();
+    const { unmount } = await renderPage(pageFor(THREE));
+    const [first] = document.querySelectorAll<HTMLElement>('[data-trip-wide] [data-leg]');
+    await user.click(within(first).getByRole('button', { name: '移除「東瀛遊：大阪，5天4夜」' }));
+    expect(mocks.push).toHaveBeenLastCalledWith('/chain?legs=texpert%3ASEL5%402026-12-24%2Cbigline%3ATPE4%402026-12-29&gap=1-3&ex=japan', { scroll: false });
+    unmount();
+    await renderPage(pageFor(THREE.slice(1)));
+    const status = document.querySelector<HTMLElement>('[data-wide-undo]')!;
+    expect(status).toHaveAttribute('role', 'status');
+    expect(status.compareDocumentPosition(document.querySelector('[data-trip-wide]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(status).toHaveTextContent('已移除 東瀛遊：大阪，5天4夜·還原');
+    const undo = within(status).getByRole('button', { name: '還原' });
+    expect(undo).toHaveFocus();
+    await user.click(undo);
+    expect(mocks.push).toHaveBeenLastCalledWith(HERE, { scroll: false });
+  } finally {
+    delete (window as { matchMedia?: unknown }).matchMedia;
+  }
+});
+
 it('removing the last tour, then any other change, ends the offer to undo', async () => {
   const user = userEvent.setup();
   const { unmount } = await renderPage(pageFor(THREE));
-  await user.click(screen.getByRole('button', { name: '移除「大航假期：大阪，4天3夜」' }));
+  await user.click(phone().getByRole('button', { name: '移除「大航假期：大阪，4天3夜」' }));
   expect(mocks.push).toHaveBeenLastCalledWith(HERE.replace('%2Cbigline%3ATPE4%402026-12-29', ''), { scroll: false });
   unmount();
   // Somewhere else instead (another removal, Back): no message there.
@@ -215,7 +245,7 @@ it('清空 empties the trip and forgets it, with an undo; the empty trip offers 
   const user = userEvent.setup();
   remember(THREE);
   const { unmount } = await renderPage(pageFor(THREE));
-  await user.click(screen.getByRole('button', { name: '清空行程' }));
+  await user.click(screen.getAllByRole('button', { name: '清空行程' }).find(b => !b.closest('[data-trip-wide]'))!);
   expect(mocks.push).toHaveBeenLastCalledWith('/chain?gap=1-3&ex=japan', { scroll: false });
   unmount();
   await renderPage(pageFor([]));
@@ -239,7 +269,7 @@ it('the visitor\'s own changes are remembered: adding, ×, 還原', async () => 
   one.unmount();
   const two = await renderPage(pageFor(THREE.slice(0, 2)));
   expect(storedLegs()).toBe('egl:KIX5@2026-12-18,texpert:SEL5@2026-12-24');
-  await user.click(screen.getByRole('button', { name: '移除「東瀛遊：大阪，5天4夜」' }));
+  await user.click(phone().getByRole('button', { name: '移除「東瀛遊：大阪，5天4夜」' }));
   two.unmount();
   const after = await renderPage(pageFor(THREE.slice(1, 2)));
   expect(storedLegs()).toBe('texpert:SEL5@2026-12-24');
@@ -296,11 +326,12 @@ it('the remembered trip itself, with tours the server dropped, is pruned; with a
   expect(window.localStorage.getItem(TRIP_KEY)).toBeNull();
 });
 
-it('from 1024px too: the strip\'s remove-last and rest fields are the visitor\'s own changes', async () => {
+it('from 1024px too: the rows\' × and rest fields are the visitor\'s own changes', async () => {
   const user = userEvent.setup();
   remember(THREE.slice(0, 2));
   const two = await renderPage(pageFor(THREE.slice(0, 2)));
-  await user.click(screen.getByRole('button', { name: '移除最後一程' }));
+  const wideRows = document.querySelectorAll<HTMLElement>('[data-trip-wide] [data-leg]');
+  await user.click(within(wideRows[wideRows.length - 1]).getByRole('button', { name: /^移除「/ }));
   two.unmount();
   const one = await renderPage(pageFor(THREE.slice(0, 1)));
   expect(storedLegs()).toBe('egl:KIX5@2026-12-18');
@@ -339,7 +370,7 @@ it('the choosing screen: its bar with ← back to the trip, the trip so far in g
   expect(screen.getByText('12/24 – 12/26 出發')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: '休息 1 至 3 天' })).toHaveAttribute('aria-expanded', 'false');
   // The trip's steps are not on this screen; the list is, with its rest notes and paging that keeps the screen.
-  expect(screen.queryByRole('button', { name: /^移除「/ })).toBeNull();
+  expect(screen.queryAllByRole('button', { name: /^移除「/ }).filter(x => !x.closest('[data-trip-wide]'))).toEqual([]);
   expect(screen.getAllByRole('row').length).toBeGreaterThan(2);
   expect(screen.getAllByText('休息 1–2 天後出發').length).toBeGreaterThan(0);
 });
@@ -399,7 +430,7 @@ it.each([
 ] as const)('in %s, the trip in the language\'s words', async (locale, total, rest, add) => {
   await renderPage(pageFor(THREE), locale);
   expect(document.querySelector('[data-total]')).toHaveTextContent(total);
-  expect(screen.getByText(rest)).toBeInTheDocument();
+  expect(phone().getByText(rest)).toBeInTheDocument();
   expect(steps().at(-1)).toHaveTextContent(add);
 });
 

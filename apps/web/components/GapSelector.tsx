@@ -14,6 +14,10 @@ export interface GapSelectorProps {
   /** Called with the whole new gap, always min ≤ max. */
   onChange: (gap: Gap) => void;
   t: T;
+  /** The id of a visible label naming the two fields (the wide trip's 上一個團之後休息); otherwise they are named 休息. */
+  labelledBy?: string;
+  /** Between the two fields: '–' (the phone's popover), or the words the wide trip writes (至). */
+  joiner?: string;
 }
 
 /** Keeps only the digits of what was typed, reading full-width digits (from a Chinese input method) as digits. */
@@ -33,7 +37,7 @@ function digitsOnly(text: string): string {
  * The fields show the address's gap. An applied gap is shown only until the next address arrives (a new `gap`
  * prop, even with the same values: a competing navigation may land on the old gap); text being typed is kept.
  */
-export function GapSelector({ gap, onChange, t }: GapSelectorProps) {
+export function GapSelector({ gap, onChange, t, labelledBy, joiner = '–' }: GapSelectorProps) {
   // Text being typed in a field; null shows the gap.
   const [typing, setTyping] = useState<Record<Field, string | null>>({ min: null, max: null });
   // A gap applied here, shown until the next address arrives.
@@ -86,9 +90,9 @@ export function GapSelector({ gap, onChange, t }: GapSelectorProps) {
   );
 
   return (
-    <span role="group" aria-label={t('chain.rest')} className={styles.gap}>
+    <span role="group" {...(labelledBy ? { 'aria-labelledby': labelledBy } : { 'aria-label': t('chain.rest') })} className={styles.gap}>
       {input('min', t('chain.gapMin'))}
-      <span aria-hidden="true">–</span>
+      <span aria-hidden="true">{joiner}</span>
       {input('max', t('chain.gapMax'))}
       <span>{t('chain.days', { max: shown.max })}</span>
     </span>

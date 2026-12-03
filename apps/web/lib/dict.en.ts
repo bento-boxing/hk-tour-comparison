@@ -314,10 +314,9 @@ const en = {
   'chain.gapMin': 'At least',
   'chain.gapMax': 'At most',
   'chain.days': '[max:day|days]', // after the gap fields, which show the numbers: the word follows the larger
-  'chain.pickNext': '+ Choose the next tour below',
+  'chain.pickNext': 'Choose the next tour below',
   'chain.window': 'Departing {from} – {to}',
   'chain.total': 'Total so far',
-  'chain.removeLast': 'Remove the last tour',
   'chain.nextHeading': 'Tours that can follow (departing {from} – {to})',
   'chain.afterRest': 'Departs after {n} [n:day|days] of rest',
   'chain.afterRestRange': 'Departs after {a}–{b} days of rest',
@@ -346,6 +345,11 @@ const en = {
   'trip.notYours': 'This is not your saved trip',
   'trip.notSaved': 'This trip is not saved',
   'trip.adopt': 'Use this trip',
+  'trip.restAfter': 'After the previous tour, rest',
+  'trip.restTo': 'to',
+  'trip.showAll': 'Show all {n} tours',
+  'trip.showLast': 'Show only the last {n}',
+  'trip.added': 'Added as tour {n}: {tour}',
   // Task 82: the note after saving, sharing, and the pages a shared link opens.
   'note.saved': 'Saved',
   'note.share': 'Share this tour',

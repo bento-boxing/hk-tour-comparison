@@ -8,16 +8,17 @@ import { useT } from '../lib/i18n-client';
 import { localeHref } from '../lib/locale-path';
 import { restRange, type ResolvedLeg } from '../lib/chain';
 import {
-  chainPageHref, withDestination, withGap, withLegAdded, withoutLastLeg, withSearch, type ChainAddress,
+  chainPageHref, withDestination, withGap, withLegAdded, withSearch, type ChainAddress,
 } from '../lib/chain-href';
 import { markTripAction } from '../lib/remembered-trip';
-import { requestTripFocus } from '../lib/trip-undo';
+import { markTripAdded, requestTripFocus } from '../lib/trip-undo';
 import type { ScreenData } from '../lib/search-screen';
 import { DateField, type DateChoices } from './DateField';
-import { ChainStrip } from './ChainStrip';
 import { DestinationScreen } from './DestinationScreen';
 import { FilterBar } from './FilterBar';
 import { Results } from './Results';
+import { TripWide, TripWideUndo } from './TripWide';
+import { useTripEdits } from './TripPhone';
 import styles from './ChainConnected.module.css';
 
 // The server page cannot pass t or callbacks (functions) to client components, so these wrappers take
@@ -25,29 +26,40 @@ import styles from './ChainConnected.module.css';
 // then renders the new chain and list. Every address comes from lib/chain-href, never from the raw query, in the
 // page's language (localeHref).
 
-/** Navigates, in the page's language, without jumping to the top, so the strip and the bar stay where they are. */
+/** Navigates, in the page's language, without jumping to the top, so the trip and the bar stay where they are. */
 function useGoTo(): (address: ChainAddress) => void {
   const router = useRouter();
   const { locale } = useT();
   return address => router.push(localeHref(locale, chainPageHref(address)), { scroll: false });
 }
 
-/** The strip, where changing the gap or removing the last leg changes the address (page reset to 1). */
-export function ChainStripConnected({ address, legs, departWindow, operators, today }: {
+/**
+ * The trip from 1024px, where changing the gap, removing the first or the last tour or clearing the trip changes the
+ * address (page reset to 1); removing and clearing are the phone's own (useTripEdits: the same undo offer).
+ */
+export function TripWideConnected({ address, legs, departWindow, operators, today }: {
   address: ChainAddress; legs: ResolvedLeg[]; departWindow: { from: IsoDate; to: IsoDate } | null;
   operators: OperatorInfo[]; today: IsoDate;
 }) {
   const t = useT();
   const goTo = useGoTo();
+  const edits = useTripEdits(address);
   return (
-    <ChainStrip
-      legs={legs} operators={operators} places={places} today={today} t={t}
+    <TripWide
+      legs={legs} operators={operators} places={places} today={today} t={t} here={chainPageHref(address)}
       gap={address.chain.gap} departWindow={departWindow}
       // The visitor's own changes to the trip: the trip they lead to is remembered (lib/remembered-trip).
       onGapChange={gap => { markTripAction(); goTo(withGap(address, gap)); }}
-      onRemoveLast={() => { markTripAction(); goTo(withoutLastLeg(address)); }}
+      onRemove={edits.remove} onClear={edits.clear}
     />
   );
+}
+
+/** From 1024px, the offer to undo a removal or a clearing (the phone's, lib/trip-undo), above the trip or the empty panel. */
+export function TripWideUndoConnected({ address }: { address: ChainAddress }) {
+  const t = useT();
+  const edits = useTripEdits(address);
+  return <TripWideUndo here={chainPageHref(address)} t={t} onRestore={edits.restore} />;
 }
 
 /**
@@ -105,7 +117,8 @@ export function ChainFilterBarConnected({ address, operators, today, sheetDates,
 
 /**
  * The tours that can come next. Each card says how much rest comes before it; picking a date appends that
- * leg (gap and filters kept, page reset) and goes to the new address, scrolled to the top to show the strip.
+ * leg (gap and filters kept, page reset) and goes to the new address without jumping to the top: from 1024px the
+ * trip then brings itself into view and shows the tour added (components/TripWide, task 85).
  */
 export function ChainResultsConnected({ address, lastEndDate, tours, total, operators, today, now }: {
   address: ChainAddress;
@@ -126,7 +139,8 @@ export function ChainResultsConnected({ address, lastEndDate, tours, total, oper
   const add = (tour: TourRow, departure: IsoDate) => {
     const next = chainPageHref(withLegAdded(address, { tourKey: tour.key, departure }));
     markTripAction(); // the visitor's own change: the trip it leads to is remembered
-    if (!address.pick) { router.push(localeHref(t.locale, next)); return; }
+    markTripAdded(next); // … and, from 1024px, shown as just added
+    if (!address.pick) { router.push(localeHref(t.locale, next), { scroll: false }); return; }
     // From a phone's choosing screen, back to the trip with the new tour focused. In place of the choosing screen
     // in the history, so Back from the trip goes where Back from the choosing screen would have.
     requestTripFocus('last');

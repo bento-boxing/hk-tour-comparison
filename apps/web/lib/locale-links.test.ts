@@ -34,6 +34,7 @@ const EXTERNAL_HREFS: Record<string, string[]> = {
   'components/Footer.tsx': ['href={`mailto:${contactEmail}`}'], // the contact address
   'components/TourCard.tsx': ['href: tour.url'], // the operator's own page
   'components/TripPhone.tsx': ['href={tour.url}'], // the operator's own page (a tour of the trip, on a phone)
+  'components/TripWide.tsx': ['href={tour.url}'], // the operator's own page (a tour of the trip from 1024px: 網站 ↗)
   'app/_site/about-page.tsx': ['href={`mailto:${contactEmail}`}'], // the contact address
   'app/_site/operator-page.tsx': ['href={officialSite}'], // the operator's own home page (lib/operators.ts officialSiteUrl)
   'components/SharedParts.tsx': ['href={url}'], // task 82: the operator's own page (a shared tour's 去…網站報名 ↗)
