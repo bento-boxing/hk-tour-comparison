@@ -46,8 +46,9 @@ export interface ChainPageData {
   /** The operators the filter bar offers: see filterBarOperators. */
   filterOperators: OperatorInfo[];
   /**
-   * The choosing screen's search screen (task 75): the search page's popular destinations, without counts (the site's
-   * counts are not what can follow this trip). Only on the choosing screen.
+   * The destination search's popular destinations (task 75), without counts (the site's counts are not what can follow
+   * this trip): on the choosing screen, and on the trip page wherever it lists the next tour (task 83b: its search box
+   * opens the same panel from 1024px). None for an empty trip off the choosing screen, nor a full trip.
    */
   screen?: ScreenData;
   /**
@@ -117,10 +118,12 @@ export async function loadChainPage(
     // Choosing the first tour: any tour that leaves after today, with the visitor's filters.
     : pick && legs.length === 0 ? await reads.searchTours(db, { filters: search.filters, ...page }, locale) : null;
   const next = found && { tours: found.tours.map(withoutTitle), total: found.total };
-  // The choosing screen's popular destinations, and the first tour's festivals and months: all from the shared cached
-  // reads the search pages make (one answer per build and day).
+  // The destination search's popular destinations wherever the next tour is chosen: the phone's choosing screen, and
+  // (task 83b) the trip page with a window, whose search box opens the same panel from 1024px; and the first tour's
+  // festivals and months. All from the shared cached reads the search pages make (one answer per build and day).
+  const chooses = pick || departWindow !== null;
   const [counts, seasons, months] = await Promise.all([
-    pick ? reads.countToursByDestination(db, today) : null,
+    chooses ? reads.countToursByDestination(db, today) : null,
     pick && firstTour ? seasonCounts(db, today, reads) : null,
     pick && firstTour ? monthCounts(db, today, reads) : null,
   ]);

@@ -248,14 +248,24 @@ describe('the choosing screen (pick=1)', () => {
     expect(data.screen?.popular[0]).toBe('japan');
   });
 
-  it('task 75, a later tour: no season shortcuts (the trip sets the dates); the popular destinations still; none off the choosing screen', async () => {
+  it('task 75, a later tour: no season shortcuts (the trip sets the dates); the popular destinations still', async () => {
     const pick = await loadChainPage(db, query('legs=egl:KIX5@2026-12-18&gap=1-3&pick=1&from=2026-12-01&to=2026-12-02'), today);
     expect(pick.firstTour).toBeUndefined();
     expect(pick.address.search.filters).toEqual({});
     expect(pick.screen).toEqual({ popular: expect.arrayContaining(['japan']), tours: null });
+  });
+
+  it('task 83b: the trip page lists the next tour from 1024px with the same search panel: the same popular destinations, without counts', async () => {
+    const pick = await loadChainPage(db, query('legs=egl:KIX5@2026-12-18&gap=1-3&pick=1'), today);
     const trip = await loadChainPage(db, query('legs=egl:KIX5@2026-12-18&gap=1-3'), today);
-    expect(trip.screen).toBeUndefined();
+    expect(trip.address.pick).toBeUndefined();
+    expect(trip.screen).toEqual({ popular: pick.screen!.popular, tours: null });
+    expect(trip.screen!.popular.length).toBeGreaterThan(0);
     expect(trip.firstTour).toBeUndefined();
+    // Nothing to choose off the choosing screen with no tour yet (the wide page shows the empty message), nor when full.
+    expect((await loadChainPage(db, query('gap=1-3'), today)).screen).toBeUndefined();
+    const legs = Array.from({ length: MAX_CHAIN_LEGS }, (_, i) => `bigline:DAY1@${dayTrip(i)}`).join(',');
+    expect((await loadChainPage(db, query(`legs=${legs}&gap=0-0`), today)).screen).toBeUndefined();
   });
 
   it('anything but pick=1 is the trip; a full trip has nothing to choose', async () => {
